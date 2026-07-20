@@ -1,0 +1,77 @@
+"""Security and operational middleware."""
+
+import logging
+import os
+import time
+
+import valkey
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+logger = logging.getLogger(__name__)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        return response
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Simple rate limiter using Valkey. Limits requests per IP per minute."""
+
+    def __init__(self, app, requests_per_minute: int = 120):
+        super().__init__(app)
+        self.requests_per_minute = requests_per_minute
+        self._client: valkey.Valkey | None = None
+
+    @property
+    def client(self) -> valkey.Valkey:
+        if self._client is None:
+            self._client = valkey.from_url(
+                os.getenv("VALKEY_URL", "redis://localhost:6379/0")
+            )
+        return self._client
+
+    async def dispatch(self, request: Request, call_next):
+        try:
+            client_ip = request.headers.get("X-Forwarded-For", request.client.host or "unknown")
+            key = f"ratelimit:{client_ip}"
+
+            current = self.client.get(key)
+            if current and int(current) >= self.requests_per_minute:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Try again later."},
+                )
+
+            pipe = self.client.pipeline()
+            pipe.incr(key)
+            pipe.expire(key, 60)
+            pipe.execute()
+        except Exception:
+            # If Valkey is unavailable, allow the request through but log it.
+            logger.exception("Rate limiting check failed; allowing request")
+
+        return await call_next(request)
+
+
+class RequestLoggingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start = time.time()
+        response = await call_next(request)
+        duration = time.time() - start
+        logger.info(
+            "method=%s path=%s status=%s duration=%.3fs",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration,
+        )
+        return response

@@ -1,0 +1,77 @@
+"""Document parsing background task."""
+
+from uuid import UUID
+
+from services.api.database import SyncSessionLocal
+from services.api.models import Chapter as ChapterModel
+from services.api.models import Document
+from services.api.models import Segment as SegmentModel
+from services.api.progress import publish_progress
+from services.worker.celery_app import app as celery_app
+from services.worker.parsers.parser_factory import ParserFactory
+from services.worker.parsers.segmenter import Segmenter
+
+
+@celery_app.task(bind=True, max_retries=3)
+def parse_document(self, document_id: str) -> dict:
+    """Parse a document and create chapters/segments."""
+    with SyncSessionLocal() as session:
+        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
+        if not document:
+            publish_progress(document_id, {"type": "error", "message": "Document not found"})
+            return {"error": "Document not found"}
+
+        try:
+            publish_progress(document_id, {"type": "status", "status": "parsing"})
+            document.status = "parsing"
+            session.commit()
+
+            ast = ParserFactory.parse(document.original_path)
+            segmenter = Segmenter()
+
+            total_segments = 0
+            for chapter_idx, chapter in enumerate(ast.chapters):
+                chapter_model = ChapterModel(
+                    document_id=document.id,
+                    title=chapter.title,
+                    index=chapter_idx,
+                    metadata=chapter.metadata,
+                )
+                session.add(chapter_model)
+                session.flush()
+
+                segment_idx = 0
+                for para in chapter.paragraphs:
+                    segments = segmenter.split_paragraph(para.text)
+                    for segment_text in segments:
+                        segment_model = SegmentModel(
+                            chapter_id=chapter_model.id,
+                            source_text=segment_text,
+                            target_text=None,
+                            status="pending",
+                            index=segment_idx,
+                            metadata={"paragraph_index": para.index},
+                        )
+                        session.add(segment_model)
+                        segment_idx += 1
+                        total_segments += 1
+
+            document.status = "ready"
+            session.commit()
+
+            publish_progress(
+                document_id,
+                {"type": "status", "status": "ready", "total_segments": total_segments},
+            )
+
+            return {
+                "document_id": document_id,
+                "status": "ready",
+                "chapters": len(ast.chapters),
+                "total_segments": total_segments,
+            }
+        except Exception as exc:
+            document.status = "failed"
+            session.commit()
+            publish_progress(document_id, {"type": "error", "message": str(exc)})
+            raise self.retry(exc=exc, countdown=60)

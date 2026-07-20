@@ -1,0 +1,57 @@
+{
+  "build": {
+    "beforeBuildCommand": "cd ../web && pnpm build",
+    "beforeDevCommand": "cd ../web && pnpm dev",
+    "devPath": "http://localhost:3000",
+    "distDir": "../../web/dist"
+  },
+  "tauri": {
+    "allowlist": {
+      "shell": {
+        "open": true
+      }
+    },
+    "bundle": {
+      "active": true,
+      "category": "Productivity",
+      "copyright": "",
+      "deb": {
+        "depends": []
+      },
+      "externalBin": [],
+      "icon": [],
+      "identifier": "com.transly.desktop",
+      "longDescription": "",
+      "macOS": {
+        "entitlements": null,
+        "exceptionDomain": "",
+        "frameworks": [],
+        "providerShortName": null,
+        "signingIdentity": null
+      },
+      "resources": [],
+      "shortDescription": "",
+      "targets": "all",
+      "windows": {
+        "certificateThumbprint": null,
+        "digestAlgorithm": "sha256",
+        "timestampUrl": ""
+      }
+    },
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' http://localhost:8000 https://api.openrouter.ai https://api-free.deepl.com https://api.deepl.com; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    },
+    "updater": {
+      "active": false
+    },
+    "windows": [
+      {
+        "fullscreen": false,
+        "height": 900,
+        "resizable": true,
+        "title": "Transly Desktop",
+        "width": 1400
+      }
+    ]
+  }
+}

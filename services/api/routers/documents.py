@@ -1,0 +1,205 @@
+"""Document upload and management routes."""
+
+import os
+import re
+import shutil
+from uuid import UUID, uuid4
+
+import magic
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from services.api.auth import require_project_key
+from services.api.config import settings
+from services.api.crud import create_document, get_document, get_project, list_documents
+from services.api.database import SyncSessionLocal, get_db
+from services.api.models import Document
+from services.worker.celery_app import app as celery_app
+from services.worker.exporters.docx_exporter import DocxExporter
+
+router = APIRouter(
+    prefix="/projects/{project_id}/documents",
+    tags=["documents"],
+    dependencies=[Depends(require_project_key)],
+)
+
+
+def _sanitize_filename(filename: str) -> str:
+    """Strip path traversal and unsafe characters from an uploaded filename."""
+    # Normalize both Unix and Windows path separators.
+    base = filename.replace("\\", "/")
+    base = os.path.basename(base)
+    base = re.sub(r"[^\w.\-]", "_", base)
+    base = re.sub(r"_+", "_", base)
+    return base
+
+ALLOWED_EXTENSIONS = {".docx", ".pdf"}
+ALLOWED_MIME_TYPES = {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/pdf",
+    "application/octet-stream",  # some systems report PDFs as octet-stream
+}
+MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100 MB
+
+
+def _document_to_dict(document: Document) -> dict:
+    return {
+        "id": str(document.id),
+        "project_id": str(document.project_id),
+        "filename": document.filename,
+        "status": document.status,
+        "metadata": document.metadata_,
+        "created_at": document.created_at.isoformat() if document.created_at else None,
+        "updated_at": document.updated_at.isoformat() if document.updated_at else None,
+    }
+
+
+@router.get("")
+async def list_documents_endpoint(
+    project_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    project = await get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    docs = await list_documents(db, project_id)
+    return [_document_to_dict(d) for d in docs]
+
+
+@router.post("", status_code=status.HTTP_202_ACCEPTED)
+async def upload_document(
+    project_id: UUID,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    original_filename = file.filename or "unnamed"
+    safe_filename = _sanitize_filename(original_filename)
+    ext = os.path.splitext(safe_filename)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type: {ext}. Allowed: {', '.join(ALLOWED_EXTENSIONS)}",
+        )
+
+    storage_dir = os.path.join(settings.storage_path, str(project_id))
+    os.makedirs(storage_dir, exist_ok=True)
+    file_path = os.path.join(storage_dir, f"{uuid4().hex}_{safe_filename}")
+
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
+    finally:
+        await file.close()
+
+    file_size = os.path.getsize(file_path)
+    if file_size > MAX_UPLOAD_SIZE:
+        os.remove(file_path)
+        raise HTTPException(status_code=413, detail="File too large")
+
+    detected_mime = magic.from_file(file_path, mime=True)
+    if detected_mime not in ALLOWED_MIME_TYPES:
+        os.remove(file_path)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file content type: {detected_mime}",
+        )
+
+    document = await create_document(
+        db,
+        project_id=project_id,
+        filename=original_filename,
+        original_path=file_path,
+        metadata={"size": file_size, "content_type": file.content_type},
+    )
+
+    # Enqueue parsing task
+    celery_app.send_task(
+        "services.worker.tasks.parse_document.parse_document",
+        args=[str(document.id)],
+    )
+
+    return _document_to_dict(document)
+
+
+@router.get("/{document_id}")
+async def get_document_endpoint(
+    project_id: UUID,
+    document_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    document = await get_document(db, document_id)
+    if not document or document.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    return _document_to_dict(document)
+
+
+@router.post("/{document_id}/translate", status_code=status.HTTP_202_ACCEPTED)
+async def translate_document_endpoint(
+    project_id: UUID,
+    document_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    project = await get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    document = await get_document(db, document_id)
+    if not document or document.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    if document.status not in ("ready", "failed"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Document must be ready or failed, currently {document.status}",
+        )
+
+    celery_app.send_task(
+        "services.worker.tasks.translate_document.translate_document",
+        args=[str(document.id)],
+    )
+
+    return {"message": "Translation started", "document_id": str(document_id)}
+
+
+@router.post("/{document_id}/export")
+async def export_document(
+    project_id: UUID,
+    document_id: UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    project = await get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    document = await get_document(db, document_id)
+    if not document or document.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    output_dir = os.path.join(settings.storage_path, str(project_id), "exports")
+    os.makedirs(output_dir, exist_ok=True)
+    base_name = os.path.splitext(document.filename)[0]
+    output_path = os.path.join(output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx")
+
+    with SyncSessionLocal() as session:
+        exporter = DocxExporter(session)
+        exporter.export(document_id, output_path)
+
+    return FileResponse(
+        output_path,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        filename=os.path.basename(output_path),
+    )
+

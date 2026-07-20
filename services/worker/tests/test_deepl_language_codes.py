@@ -1,0 +1,57 @@
+"""Tests for DeepL language code mapping.
+
+DeepL accepts regional variants (`EN-US`) only as `target_lang`; `source_lang`
+must be a generic code (`EN`).
+"""
+
+import pytest
+
+from services.shared.constants import DEEPL_SUPPORTED
+from services.worker.router.clients.deepl import (
+    to_deepl_source_lang,
+    to_deepl_target_lang,
+)
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("el", "EL"),
+        ("en", "EN"),
+        ("sv", "SV"),
+        ("ar", "AR"),
+    ],
+)
+def test_source_lang_uses_generic_codes(code, expected):
+    assert to_deepl_source_lang(code) == expected
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        ("el", "EL"),
+        ("en", "EN-US"),
+        ("sv", "SV"),
+        ("ar", "AR"),
+    ],
+)
+def test_target_lang_uses_regional_variant_for_english(code, expected):
+    assert to_deepl_target_lang(code) == expected
+
+
+def test_source_lang_never_returns_regional_variant_for_supported_languages():
+    for code in DEEPL_SUPPORTED:
+        assert "-" not in to_deepl_source_lang(code)
+
+
+def test_source_lang_strips_regional_suffix_from_unknown_codes():
+    assert to_deepl_source_lang("pt-br") == "PT"
+
+
+def test_target_lang_preserves_regional_suffix_for_unknown_codes():
+    assert to_deepl_target_lang("pt-br") == "PT-BR"
+
+
+def test_mapping_normalizes_case_and_whitespace():
+    assert to_deepl_source_lang(" EN ") == "EN"
+    assert to_deepl_target_lang(" EN ") == "EN-US"

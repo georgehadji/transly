@@ -1,0 +1,77 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+### Monorepo (pnpm + Turbo)
+- `pnpm install` — install all workspace deps
+- `pnpm dev` — run all `dev` pipelines (web app on `http://localhost:3000`)
+- `pnpm build` — build all packages/apps
+- `pnpm lint` — lint all packages/apps
+- `pnpm test` — run JS/TS tests via Turbo
+
+### Backend (Python, run from repo root)
+- `docker compose -f infra/docker-compose.yml up -d postgres valkey` — infra only
+- `docker compose -f infra/docker-compose.yml up -d` — full stack (Postgres+pgvector, Valkey, API, worker)
+- `cd services/api && alembic upgrade head` — apply DB migrations (**required** — the API no longer auto-creates tables)
+- `uvicorn services.api.main:app --reload --port 8000` — run API
+- `celery -A services.worker.celery_app worker -l info -P solo` — run worker (`-P solo` required on Windows)
+
+### Tests
+- `python -m pytest services/api/tests services/worker/tests -v` — full backend suite
+- `pytest services/worker/tests/test_classifier.py -v` — single file example
+- `pytest services/api/tests/test_routers.py::test_name -v` — single test example
+
+### Desktop
+- `cd apps/web && pnpm build` — build static export first (Tauri serves it)
+- `cd apps/desktop && pnpm tauri dev` — run desktop app
+
+## Architecture Overview
+
+Transly is a book/document translation platform (currently `el`, `en`, `sv`, `ar`) with a Next.js web app, a Tauri desktop shell, a FastAPI backend, and Celery workers. It's a pnpm/Turbo monorepo:
+
+```
+apps/web        Next.js 14 App Router frontend
+apps/desktop    Tauri shell serving the exported web static build
+packages/shared TS types/validation shared between web and desktop
+packages/ui     Shared React components
+services/api    FastAPI backend (async SQLAlchemy, Alembic, Pydantic v2)
+services/worker Celery tasks: parsing, translation routing, QA, TM
+services/shared Python constants/schemas shared by api + worker
+```
+
+### Document processing pipeline
+
+1. **Upload** (`services/api/routers/documents.py`) stores the file and enqueues `services.worker.tasks.parse_document`.
+2. **Parse** (`services/worker/tasks/parse_document.py`): `ParserFactory` (DOCX/PDF) builds a chapter/paragraph AST, `Segmenter` splits paragraphs into `Segment` rows (status `pending`).
+3. **Translate** (`services/worker/tasks/translate_document.py`), triggered via the `/translate` endpoint, processes pending segments with bounded thread concurrency (`MAX_TRANSLATION_WORKERS = 3`), each on its own DB session:
+   - `SegmentClassifier` (`services/worker/router/classifier.py`) picks DeepL vs. an OpenRouter model based on language support, script-matching, and complexity heuristics (length, line breaks, tabular content).
+   - `TranslationMemory` (`services/worker/translation_memory.py`) fetches pgvector nearest-neighbor examples, reranked via OpenRouter's `cohere/rerank-v3.5`, for few-shot prompting.
+   - `TranslationGateway` (`services/worker/router/gateway.py`) executes the call with a per-provider in-memory `CircuitBreaker` and an OpenRouter model fallback chain; DeepL failures fall through to OpenRouter.
+   - `QAPipeline` (`services/worker/agents/pipeline.py`) runs terminology/consistency/fluency/hallucination agents; any error/warning flag sets segment status to `qa_flagged`, otherwise `translated`. Individual agent exceptions are captured as `info`-severity flags rather than failing the segment.
+4. **Review**: human approves/edits/rejects segments in the web editor (`segment-editor.tsx`); approvals feed `SegmentFeedback` and can populate TM as `approved` entries.
+5. **Export**: `services/worker/exporters/docx_exporter.py` reconstructs a DOCX from translated segments.
+
+Real-time progress: workers publish JSON events to Valkey pub/sub channels `document:{id}:progress` (`services/api/progress.py::publish_progress`); the API exposes this as SSE at `GET /documents/{id}/progress`, consumed by the frontend via `subscribeToProgress` (`apps/web/lib/api.ts`) using `EventSource`.
+
+### Auth model
+
+No user login for project-scoped resources. Each project has a deterministic API key derived via HMAC-SHA256 of the project ID + `SECRET_KEY` (`services/api/auth.py::derive_project_key`), checked with constant-time comparison. The frontend caches this key in `localStorage` (`apps/web/lib/auth.ts`) and sends it as a Bearer token on project/document/segment/glossary routes. `GET /projects/{id}` is intentionally public so a lost key can be recovered — treat this as a known gap, not a bug, unless asked to harden it.
+
+### Adding a new language
+
+Requires touching multiple files in lockstep — don't just add to one constants file:
+1. `services/shared/constants.py` (`SUPPORTED_LANGUAGES`, `LANGUAGE_NAMES`, `LANGUAGE_LABELS`) and `packages/shared/src/types/project.ts`.
+2. If DeepL supports it, add to `DEEPL_SUPPORTED` and add a mapping in `services/worker/router/clients/deepl.py`.
+3. If RTL, add to `RTL_LANGUAGES` in both the Python and TS constants files.
+4. Extend `SegmentClassifier._script_matches_language` (`services/worker/router/classifier.py`) with a script-detection rule for the new language.
+5. Update/add tests, then run the backend suite.
+
+### Middleware/security stack (`services/api/middleware.py`, applied in `main.py`)
+
+Order matters: CORS → `SecurityHeadersMiddleware` → `RequestLoggingMiddleware` → `RateLimitMiddleware` (120 req/min/IP via Valkey, fails open with a logged exception if Valkey is unreachable).
+
+### Config
+
+`services/api/config.py::Settings` (pydantic-settings, reads `.env`) is the single source of DB/Valkey/Celery URLs, `secret_key`, and provider API keys. Don't hardcode these elsewhere.

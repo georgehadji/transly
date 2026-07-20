@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-transly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-transly}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-transly} -d ${POSTGRES_DB:-transly}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  valkey:
+    image: valkey/valkey:8
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-transly}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transly}
+      - DATABASE_SYNC_URL=postgresql://${POSTGRES_USER:-transly}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transly}
+      - VALKEY_URL=redis://valkey:6379/0
+      - CELERY_BROKER_URL=redis://valkey:6379/1
+      - CELERY_RESULT_BACKEND=redis://valkey:6379/2
+      - STORAGE_TYPE=local
+      - STORAGE_PATH=/app/storage
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - SECRET_KEY=${SECRET_KEY}
+    env_file:
+      - ../.env
+    volumes:
+      - transly_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: services/worker/Dockerfile
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-transly}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transly}
+      - DATABASE_SYNC_URL=postgresql://${POSTGRES_USER:-transly}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transly}
+      - VALKEY_URL=redis://valkey:6379/0
+      - CELERY_BROKER_URL=redis://valkey:6379/1
+      - CELERY_RESULT_BACKEND=redis://valkey:6379/2
+      - STORAGE_TYPE=local
+      - STORAGE_PATH=/app/storage
+    env_file:
+      - ../.env
+    volumes:
+      - transly_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    command: ["celery", "-A", "services.worker.celery_app", "worker", "-l", "info", "-c", "4"]
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  valkey_data:
+  transly_storage:
