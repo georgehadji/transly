@@ -61,7 +61,7 @@ jobs:
 
       - name: Lint with ruff
         run: |
-          pip install ruff
+          pip install ruff==0.16.1
           ruff check services
 
       - name: Run tests
@@ -79,10 +79,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # No `version:` here on purpose. action-setup@v4 errors out when it is
+      # given a version and package.json also sets `packageManager`, which is
+      # the authoritative source.
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

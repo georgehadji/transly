@@ -8,16 +8,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from services.api import progress
 from services.api.config import settings
 from services.api.database import AsyncSessionLocal, engine
-from services.api.progress import get_valkey_client
-from services.api.routers import dashboard, documents, glossary, projects, segments
-from services.api import progress
 from services.api.middleware import (
     RateLimitMiddleware,
     RequestLoggingMiddleware,
     SecurityHeadersMiddleware,
 )
+from services.api.progress import get_valkey_client
+from services.api.routers import dashboard, documents, glossary, projects, segments
 
 
 class HealthResponse(BaseModel):

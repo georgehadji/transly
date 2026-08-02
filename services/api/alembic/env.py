@@ -1,8 +1,8 @@
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from alembic import context
 from services.api.config import settings
 from services.api.database import Base
 from services.api.models import (  # noqa: F401

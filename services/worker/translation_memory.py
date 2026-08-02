@@ -91,6 +91,7 @@ class TranslationMemory:
 
         try:
             import os
+
             import httpx
 
             documents = [c["source_text"] for c in candidates]

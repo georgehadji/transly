@@ -1,0 +1,28 @@
+# Ruff's default rule set changes between releases, so declare it explicitly.
+# Without this the same commit passes or fails purely on when CI happened to
+# run: ruff 0.16 turned on flake8-bugbear, SIM, RET and others by default and
+# broke a build that had passed under 0.15.
+#
+# Pair this with the pinned version in .github/workflows/ci.yml.
+
+line-length = 100
+
+[lint]
+select = [
+    "E4", # pycodestyle: imports
+    "E7",
+    "E9",
+    "F",  # pyflakes
+    "I",  # isort: import ordering
+    "UP", # pyupgrade: modern syntax
+]
+
+[lint.flake8-bugbear]
+# FastAPI's dependency-injection syntax puts calls in argument defaults
+# (`db: AsyncSession = Depends(get_db)`). That is the documented pattern, not
+# the mutable-default bug B008 exists to catch.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Query",
+]
