@@ -4,7 +4,13 @@ import os
 
 from docx import Document as DocxDocument
 
-from services.worker.parsers.base import Chapter, DocumentAST, DocumentParser, Paragraph
+from services.worker.parsers.base import (
+    Chapter,
+    DocumentAST,
+    DocumentParser,
+    Paragraph,
+    merge_wrapped_lines,
+)
 
 
 class DocxParser(DocumentParser):
@@ -58,5 +64,10 @@ class DocxParser(DocumentParser):
         # If no chapters were created, wrap everything in one chapter
         if not ast.chapters:
             ast.chapters.append(Chapter(title="Document", index=0))
+
+        # Documents written with manual line breaks give one paragraph per
+        # visual line; rejoin those so each segment is a whole sentence.
+        for chapter in ast.chapters:
+            chapter.paragraphs = merge_wrapped_lines(chapter.paragraphs)
 
         return ast

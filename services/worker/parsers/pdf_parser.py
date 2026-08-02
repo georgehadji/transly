@@ -4,7 +4,13 @@ import os
 
 import fitz  # pymupdf
 
-from services.worker.parsers.base import Chapter, DocumentAST, DocumentParser, Paragraph
+from services.worker.parsers.base import (
+    Chapter,
+    DocumentAST,
+    DocumentParser,
+    Paragraph,
+    repair_arabic_text,
+)
 
 
 class PdfParser(DocumentParser):
@@ -22,7 +28,7 @@ class PdfParser(DocumentParser):
         for page_idx, page in enumerate(doc):
             blocks = page.get_text("blocks")
             for block in blocks:
-                text = block[4].strip()
+                text = repair_arabic_text(block[4].strip())
                 if not text:
                     continue
 

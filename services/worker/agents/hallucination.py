@@ -1,6 +1,6 @@
 """Hallucination detection agent."""
 
-from services.worker.agents.base import QAAgent, QAFlag
+from services.worker.agents.base import QAAgent, QAFlag, verdict
 from services.worker.router.clients.openrouter import OpenRouterClient
 from services.worker.router.prompts import _sanitize_user_text
 
@@ -35,8 +35,7 @@ class HallucinationAgent(QAAgent):
                 system_prompt="You are a careful fact-checker. Output only the requested format.",
                 user_prompt=prompt,
             )
-            text = response.text.upper()
-            if "YES" in text:
+            if verdict(response.text, ("YES", "NO")) == "YES":
                 return [
                     QAFlag(
                         agent=self.name,

@@ -1,6 +1,6 @@
 """Fluency agent using a lightweight LLM judge."""
 
-from services.worker.agents.base import QAAgent, QAFlag
+from services.worker.agents.base import QAAgent, QAFlag, verdict
 from services.worker.router.clients.openrouter import OpenRouterClient
 from services.worker.router.prompts import _sanitize_user_text
 
@@ -41,8 +41,7 @@ class FluencyAgent(QAAgent):
                 system_prompt="You are a strict translation quality judge. Output only the requested format.",
                 user_prompt=prompt,
             )
-            text = response.text.upper()
-            if "POOR" in text:
+            if verdict(response.text, ("GOOD", "OKAY", "POOR")) == "POOR":
                 return [
                     QAFlag(
                         agent=self.name,

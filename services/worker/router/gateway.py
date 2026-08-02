@@ -16,6 +16,12 @@ FALLBACK_OPENROUTER_MODELS = [
     "google/gemini-1.5-flash-latest",
 ]
 
+# DeepL bills per source character, not per token, so its cost has to be
+# derived from the request rather than read off the response. At the Pro rate
+# of USD 25 per million characters: 2500 cents / 1e6 chars = 2.5 milli-cents
+# per character. Adjust if the plan changes.
+DEEPL_MILLI_CENTS_PER_CHAR = 2.5
+
 
 @dataclass
 class TranslationResult:
@@ -90,7 +96,11 @@ class TranslationGateway:
                     source_text, source_lang, target_lang
                 )
                 self.deepl_breaker.record_success()
-                return TranslationResult(text=result.text, model="deepl", cost=0)
+                return TranslationResult(
+                    text=result.text,
+                    model="deepl",
+                    cost=round(len(source_text) * DEEPL_MILLI_CENTS_PER_CHAR),
+                )
             except Exception as exc:
                 logger.warning("DeepL translation failed: %s", exc)
                 self.deepl_breaker.record_failure()
@@ -122,7 +132,9 @@ class TranslationGateway:
                 return TranslationResult(
                     text=response.text,
                     model=response.model,
-                    cost=int(response.cost_usd * 100_000),
+                    # round, not int: a cheap call costing a fraction of a
+                    # milli-cent would otherwise truncate to zero every time.
+                    cost=round(response.cost_usd * 100_000),
                 )
             except Exception as exc:
                 logger.warning("OpenRouter model %s failed: %s", attempt_model, exc)

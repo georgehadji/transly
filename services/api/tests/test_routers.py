@@ -4,7 +4,11 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-from services.api.routers.documents import _sanitize_filename
+from services.api.routers.documents import (
+    ALLOWED_EXTENSIONS,
+    CONVERTIBLE_EXTENSIONS,
+    _sanitize_filename,
+)
 
 
 def _project_mock(**overrides):
@@ -104,6 +108,21 @@ def test_sanitize_filename_strips_path_traversal():
     # Both slash styles are treated as path separators.
     assert _sanitize_filename("a/b\\c.docx") == "c.docx"
     assert _sanitize_filename("a/b/c.docx") == "c.docx"
+
+
+def test_legacy_doc_extension_gets_a_conversion_hint():
+    # A bare "unsupported file type" leaves users stuck; .doc is common enough
+    # (Word 97-2003) that the error should say what to do about it.
+    assert ".doc" in CONVERTIBLE_EXTENSIONS
+    hint = CONVERTIBLE_EXTENSIONS[".doc"]
+    assert ".docx" in hint
+    assert ".doc" not in ALLOWED_EXTENSIONS
+
+
+def test_convertible_extensions_are_not_also_allowed():
+    # Anything with a conversion hint must genuinely be rejected, or the hint
+    # would contradict the upload actually succeeding.
+    assert not (set(CONVERTIBLE_EXTENSIONS) & ALLOWED_EXTENSIONS)
 
 
 def test_translate_document_endpoint_triggers_task(client):

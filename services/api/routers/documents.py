@@ -42,6 +42,17 @@ ALLOWED_MIME_TYPES = {
 }
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100 MB
 
+# Formats users commonly try that need converting first. A generic "unsupported
+# file type" leaves them guessing, so name the conversion instead.
+CONVERTIBLE_EXTENSIONS = {
+    ".doc": "Legacy Word (.doc) files are not supported. Open the file in Word "
+            "or LibreOffice and save it as .docx, then upload again.",
+    ".odt": "OpenDocument (.odt) files are not supported. Save the file as "
+            ".docx or export it to PDF, then upload again.",
+    ".rtf": "Rich Text (.rtf) files are not supported. Save the file as .docx "
+            "or export it to PDF, then upload again.",
+}
+
 
 def _document_to_dict(document: Document) -> dict:
     return {
@@ -82,10 +93,14 @@ async def upload_document(
     safe_filename = _sanitize_filename(original_filename)
     ext = os.path.splitext(safe_filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type: {ext}. Allowed: {', '.join(ALLOWED_EXTENSIONS)}",
+        hint = CONVERTIBLE_EXTENSIONS.get(ext)
+        detail = (
+            f"Unsupported file type: {ext}. "
+            f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
         )
+        if hint:
+            detail = f"{detail}. {hint}"
+        raise HTTPException(status_code=400, detail=detail)
 
     storage_dir = os.path.join(settings.storage_path, str(project_id))
     os.makedirs(storage_dir, exist_ok=True)
