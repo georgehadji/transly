@@ -52,6 +52,12 @@ uploads/
 outputs/
 storage/
 
+# Source books used for local testing; copyrighted and large.
+Texts/
+# Translated output. Capitalised separately: git patterns are case-sensitive,
+# so the lowercase `outputs/` above does not cover this.
+Outputs/
+
 # Docker volumes
 infra/volumes/
 

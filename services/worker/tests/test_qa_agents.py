@@ -67,6 +67,18 @@ def test_hallucination_agent_ignores_yes_inside_other_words():
     assert flags == []
 
 
+def test_hallucination_agent_does_not_flag_paraphrase():
+    # The failure that made this agent unusable: a faithful but reworded
+    # translation reported as invented content.
+    agent = HallucinationAgent(
+        client=_StubClient('NO. "crown of divine wisdom" is present in the source.')
+    )
+    flags = agent.check(
+        "تاجُ الحكمة الإلهيّة", "Το στέμμα της θείας σοφίας", "ar", "el"
+    )
+    assert flags == []
+
+
 def test_hallucination_agent_flags_a_real_yes():
     agent = HallucinationAgent(client=_StubClient('YES. Added content: "Athens"'))
     flags = agent.check("Ήρθε.", "He came to Athens.", "el", "en")
