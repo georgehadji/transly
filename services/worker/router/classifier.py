@@ -5,7 +5,6 @@ lightweight heuristics (language support, script detection, length, formatting)
 to choose between DeepL and an OpenRouter LLM.
 """
 
-import re
 import unicodedata
 from dataclasses import dataclass
 

@@ -32,9 +32,6 @@ class DocxExporter:
         doc = DocxDocument()
 
         for chapter in chapters:
-            if chapter.title:
-                doc.add_heading(chapter.title, level=1)
-
             segments = (
                 self.session.query(Segment)
                 .filter(Segment.chapter_id == chapter.id)
@@ -42,9 +39,20 @@ class DocxExporter:
                 .all()
             )
 
+            # Headings are stored as segments so they get translated. Emit the
+            # raw chapter title only for chapters parsed before that was true.
+            has_heading_segment = any(
+                (s.metadata_ or {}).get("style") == "heading" for s in segments
+            )
+            if chapter.title and not has_heading_segment:
+                doc.add_heading(chapter.title, level=1)
+
             for segment in segments:
                 text = segment.target_text or segment.source_text
-                doc.add_paragraph(text)
+                if (segment.metadata_ or {}).get("style") == "heading":
+                    doc.add_heading(text, level=1)
+                else:
+                    doc.add_paragraph(text)
 
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         doc.save(output_path)

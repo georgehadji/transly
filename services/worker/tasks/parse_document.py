@@ -35,7 +35,7 @@ def parse_document(self, document_id: str) -> dict:
                     document_id=document.id,
                     title=chapter.title,
                     index=chapter_idx,
-                    metadata=chapter.metadata,
+                    metadata_=chapter.metadata,
                 )
                 session.add(chapter_model)
                 session.flush()
@@ -50,7 +50,10 @@ def parse_document(self, document_id: str) -> dict:
                             target_text=None,
                             status="pending",
                             index=segment_idx,
-                            metadata={"paragraph_index": para.index},
+                            metadata_={
+                                "paragraph_index": para.index,
+                                "style": para.style,
+                            },
                         )
                         session.add(segment_model)
                         segment_idx += 1

@@ -4,7 +4,6 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.sql import func
 
 from services.api.models import TranslationMemoryEntry
 from services.worker.embeddings import EmbeddingClient

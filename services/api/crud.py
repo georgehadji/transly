@@ -45,7 +45,9 @@ async def create_document(
         filename=filename,
         original_path=original_path,
         status="pending",
-        metadata=metadata or {},
+        # The column is mapped as metadata_; `metadata` would silently set the
+        # declarative Base.metadata attribute instead of the column.
+        metadata_=metadata or {},
     )
     db.add(document)
     await db.commit()

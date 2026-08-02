@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from services.shared.constants import LANGUAGE_NAMES, SUPPORTED_LANGUAGES
+from services.shared.constants import SUPPORTED_LANGUAGES
 
 
 class TranslationDirection(str, Enum):

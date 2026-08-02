@@ -31,6 +31,17 @@ class DocxParser(DocumentParser):
                     index=len(ast.chapters),
                     metadata={"style": style},
                 )
+                # Keep the heading as a paragraph too: chapter.title is
+                # structural metadata and never gets translated, so a
+                # title-only heading would export in the source language.
+                current_chapter.paragraphs.append(
+                    Paragraph(
+                        text=text,
+                        style="heading",
+                        index=idx,
+                        metadata={"style": style},
+                    )
+                )
             else:
                 current_chapter.paragraphs.append(
                     Paragraph(

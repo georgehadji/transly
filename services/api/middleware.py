@@ -44,17 +44,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             client_ip = request.headers.get("X-Forwarded-For", request.client.host or "unknown")
             key = f"ratelimit:{client_ip}"
 
-            current = self.client.get(key)
-            if current and int(current) >= self.requests_per_minute:
+            pipe = self.client.pipeline()
+            pipe.incr(key)
+            pipe.ttl(key)
+            count, ttl = pipe.execute()
+
+            # Only start the clock when the window opens. Refreshing the TTL on
+            # every request would keep extending the same window, so a client
+            # that polls steadily would never get its allowance back.
+            if ttl < 0:
+                self.client.expire(key, 60)
+
+            if count > self.requests_per_minute:
                 return JSONResponse(
                     status_code=429,
                     content={"detail": "Rate limit exceeded. Try again later."},
                 )
-
-            pipe = self.client.pipeline()
-            pipe.incr(key)
-            pipe.expire(key, 60)
-            pipe.execute()
         except Exception:
             # If Valkey is unavailable, allow the request through but log it.
             logger.exception("Rate limiting check failed; allowing request")

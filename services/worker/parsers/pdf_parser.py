@@ -34,6 +34,17 @@ class PdfParser(DocumentParser):
                         index=len(ast.chapters),
                         metadata={"page": page_idx + 1},
                     )
+                    # Keep the heading as a paragraph too: chapter.title is
+                    # structural metadata and never gets translated, so a
+                    # title-only heading would export in the source language.
+                    current_chapter.paragraphs.append(
+                        Paragraph(
+                            text=text,
+                            style="heading",
+                            index=0,
+                            metadata={"page": page_idx + 1, "bbox": block[:4]},
+                        )
+                    )
                 else:
                     current_chapter.paragraphs.append(
                         Paragraph(
