@@ -79,6 +79,15 @@ def test_repair_arabic_fixes_reversed_lam_alef():
     broken_below = "اإلنجيل"
     assert repair_arabic_text(broken_below) == "الإنجيل"
 
+    # The same reversal happens with a plain alef: الانفتاح -> االنفتاح.
+    assert repair_arabic_text("من االنفتاح") == "من الانفتاح"
+
+
+def test_repair_arabic_only_touches_word_initial_sequences():
+    # Two words run together by a missing space also read ALEF+ALEF+LAM.
+    # Swapping there would corrupt them, so only word starts are repaired.
+    assert repair_arabic_text("هذاالكتاب") == "هذاالكتاب"
+
 
 def test_repair_arabic_preserves_word_boundaries_after_diacritics():
     # A space following a case-ending diacritic is a real word boundary in

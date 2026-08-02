@@ -36,10 +36,15 @@ class DocumentAST:
 
 
 # Some PDFs carry a defective text layer for Arabic: the lam-alef ligature is
-# decomposed in visual rather than logical order, so ALEF+HAMZA lands before
-# the LAM instead of after it. ALEF immediately followed by a hamza-carrying
-# alef is not valid Arabic, so the swap is unambiguous to undo.
-_REVERSED_LAM_ALEF = re.compile("ا([آأإ])ل")
+# decomposed in visual rather than logical order, so the alef lands before the
+# LAM instead of after it, turning "الأبيض" into "األبيض".
+#
+# Only the word-initial definite article is repaired. Anchoring to a word start
+# keeps the plain-alef case safe: inside a word, ALEF+ALEF+LAM is how two words
+# look when a space went missing ("هذا الكتاب" -> "هذاالكتاب"), and swapping
+# there would corrupt them. Mid-word ligatures are left alone because ALEF+LAM
+# is also the ordinary spelling of the article and cannot be told apart.
+_REVERSED_LAM_ALEF = re.compile(r"(?<!\S)ا([اآأإ])ل")
 
 def repair_arabic_text(text: str) -> str:
     """Undo the reversed lam-alef seen in defective Arabic PDF text layers.
