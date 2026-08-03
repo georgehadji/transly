@@ -56,6 +56,9 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://transly:transly@localhost:5432/transly
           DATABASE_SYNC_URL: postgresql://transly:transly@localhost:5432/transly
           VALKEY_URL: redis://localhost:6379/0
+          # alembic/env.py imports services.api.config, which validates
+          # SECRET_KEY at import time. Must be >= 32 chars and not a placeholder.
+          SECRET_KEY: ci-secret-key-not-used-outside-ci-0123456789
         working-directory: services/api
         run: alembic upgrade head
 
@@ -69,7 +72,9 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://transly:transly@localhost:5432/transly
           DATABASE_SYNC_URL: postgresql://transly:transly@localhost:5432/transly
           VALKEY_URL: redis://localhost:6379/0
-          SECRET_KEY: test-secret-key
+          # >= 32 chars: Settings rejects anything shorter, since project API
+          # keys are HMAC-derived from this.
+          SECRET_KEY: ci-secret-key-not-used-outside-ci-0123456789
           OPENROUTER_API_KEY: test-openrouter-key
           DEEPL_API_KEY: test-deepl-key
         run: python -m pytest services/api/tests services/worker/tests -v
