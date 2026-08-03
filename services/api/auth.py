@@ -41,6 +41,35 @@ def verify_project_key(
         )
 
 
+async def require_admin_key(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> None:
+    """Gate routes that span every project, such as listing them.
+
+    With no admin key configured the route is reported as absent rather than
+    forbidden. Secure by default: a deployment that never sets one simply does
+    not expose cross-project access, and 404 does not confirm the route exists.
+    """
+    if not settings.admin_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not Found",
+        )
+
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Authorization header",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not hmac.compare_digest(credentials.credentials, settings.admin_api_key):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid admin API key",
+        )
+
+
 async def require_project_key(
     project_id: UUID,
     credentials: HTTPAuthorizationCredentials = Depends(security),

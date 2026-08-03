@@ -6,6 +6,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.shared.scripts import script_matches_language
+
 # A paragraph ending in any of these is a finished thought, not a wrapped line.
 _SENTENCE_ENDINGS = ".!?;:·…"
 # Closing punctuation that may trail the sentence ending.
@@ -46,6 +48,46 @@ class DocumentAST:
 # is also the ordinary spelling of the article and cannot be told apart.
 _REVERSED_LAM_ALEF = re.compile(r"(?<!\S)ا([اآأإ])ل")
 
+# A sentence-final stop that a defective RTL text layer placed at the visual
+# start of the line. The character after the mark must be a letter, so a
+# legitimately elided line ("...قال") or ".NET-style" text never matches.
+_LEADING_BIDI_MARK = re.compile(r"^([.؟!،])(.)", re.S)
+
+
+def _repair_leading_bidi_mark(line: str) -> str:
+    """Move a displaced terminal mark from the start of an RTL line to its end.
+
+    65 of 194 Arabic-book paragraphs came out beginning with a stray
+    ".Ο Γερμανός που θέλησε...": extraction placed the RTL sentence-final stop
+    at the visual start, and the translator rendered it faithfully. The mark
+    is moved to the end only when all of these hold:
+    - the line is genuinely RTL (Arabic script present) - so Latin text such
+      as ".NET Framework" is never touched,
+    - a terminal mark opens the line and is followed by a letter (an ellipsis
+      "...word" has a second dot, not a letter, and is left alone),
+    - the line does not already end in terminal punctuation, in which case the
+      leading mark is a duplicate and this rule stays silent.
+    """
+    if not script_matches_language(line, "ar"):
+        return line
+
+    indent = line[: len(line) - len(line.lstrip())]
+    body = line[len(indent):]
+    match = _LEADING_BIDI_MARK.match(body)
+    if not match:
+        return line
+
+    mark, following = match.group(1), match.group(2)
+    if not unicodedata.category(following).startswith("L"):
+        return line
+
+    rest = body[1:]
+    if rest.rstrip()[-1:] in _SENTENCE_ENDINGS:
+        return line
+
+    return indent + rest.rstrip() + mark
+
+
 def repair_arabic_text(text: str) -> str:
     """Undo the reversed lam-alef seen in defective Arabic PDF text layers.
 
@@ -58,10 +100,14 @@ def repair_arabic_text(text: str) -> str:
     diacritics all the time, so "space after a harakat" cannot distinguish a
     spurious split from a real word boundary. Collapsing those spaces welds
     genuine words together ("شعوبُ البحر" -> "شعوبُالبحر").
+
+    The same extraction also displaces sentence-final stops to the visual
+    start of RTL lines; that is repaired per line (see _repair_leading_bidi_mark).
     """
     if not text:
         return text
-    return _REVERSED_LAM_ALEF.sub("ال\\1", text)
+    text = _REVERSED_LAM_ALEF.sub("ال\\1", text)
+    return "\n".join(_repair_leading_bidi_mark(line) for line in text.split("\n"))
 
 
 def _is_wrapped_continuation(previous: Paragraph, nxt: Paragraph) -> bool:

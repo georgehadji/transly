@@ -20,7 +20,7 @@ class DocxParser(DocumentParser):
     def parse(self, file_path: str) -> DocumentAST:
         doc = DocxDocument(file_path)
         ast = DocumentAST(title=None, metadata={"source": "docx"})
-        current_chapter = Chapter(title="Document", index=0)
+        current_chapter = Chapter(title=None, index=0)
 
         for idx, para in enumerate(doc.paragraphs):
             text = para.text.strip()
@@ -63,7 +63,7 @@ class DocxParser(DocumentParser):
 
         # If no chapters were created, wrap everything in one chapter
         if not ast.chapters:
-            ast.chapters.append(Chapter(title="Document", index=0))
+            ast.chapters.append(Chapter(title=None, index=0))
 
         # Documents written with manual line breaks give one paragraph per
         # visual line; rejoin those so each segment is a whole sentence.

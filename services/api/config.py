@@ -2,11 +2,24 @@
 
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repo root .env, resolved absolutely so settings load identically no matter
 # which directory the API, worker, or alembic is started from.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+# Minimum length for SECRET_KEY. Project API keys are HMAC-SHA256 over the
+# project id keyed by this value, so its entropy is the only thing standing
+# between an attacker and a forged key for any project.
+MIN_SECRET_KEY_LENGTH = 32
+
+# Values shipped in .env.example and in the class defaults below. Anyone can
+# read them, so a deployment still using one has no secret at all.
+PLACEHOLDER_SECRET_KEYS = frozenset({
+    "change-me",
+    "generate-a-strong-random-secret-key-here",
+})
 
 
 class Settings(BaseSettings):
@@ -34,6 +47,34 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str | None = None
     deepl_api_key: str | None = None
+
+    # Required to list every project. Unset means the listing endpoint is
+    # disabled, which is the safe default: without it, reading a project needs
+    # its id, and ids are not enumerable.
+    admin_api_key: str | None = None
+
+    @field_validator("secret_key")
+    @classmethod
+    def _reject_weak_secret_key(cls, value: str) -> str:
+        """Refuse to start on a placeholder or short SECRET_KEY.
+
+        Failing at startup is deliberate. A weak value here is invisible at
+        runtime - every request still succeeds - so nothing else would ever
+        surface it.
+        """
+        if value in PLACEHOLDER_SECRET_KEYS:
+            raise ValueError(
+                "SECRET_KEY is still the example placeholder. Generate one with "
+                "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"` "
+                "and set it in .env. Note that changing it invalidates every "
+                "existing project API key."
+            )
+        if len(value) < MIN_SECRET_KEY_LENGTH:
+            raise ValueError(
+                f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters; "
+                f"got {len(value)}. Project API keys are derived from it."
+            )
+        return value
 
     @property
     def cors_origin_list(self) -> list[str]:

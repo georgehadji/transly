@@ -34,6 +34,18 @@ def test_docx_parser():
         os.remove(path)
 
 
+def test_placeholder_chapter_title_never_reaches_the_ast():
+    """C2 regression: parsers seeded `current_chapter = Chapter(title="Document")`
+    for pre-heading front matter, and the exporter rendered "Document" as a
+    heading in exported files."""
+    path = create_test_docx("Some front matter before any heading.")
+    try:
+        ast = ParserFactory.parse(path)
+        assert all(ch.title != "Document" for ch in ast.chapters)
+    finally:
+        os.remove(path)
+
+
 def _body(text: str, index: int = 0) -> Paragraph:
     return Paragraph(text=text, style="body", index=index)
 
@@ -94,6 +106,43 @@ def test_repair_arabic_preserves_word_boundaries_after_diacritics():
     # vocalised Arabic; collapsing it would weld two words together.
     assert repair_arabic_text("شعوبُ البحر") == "شعوبُ البحر"
     assert repair_arabic_text("الرّ وم") == "الرّ وم"
+
+
+def test_repair_arabic_moves_displaced_terminal_marks_to_the_end():
+    """B2 regression: 34% of the Arabic book's output paragraphs began with a
+    stray sentence-final stop (".Ο Γερμανός που θέλησε"), because extraction
+    placed the RTL stop at the visual start."""
+    cases = {
+        # Leading mark followed by a letter, no terminal punctuation at the
+        # end: the mark belongs at the end.
+        ".قال الشيخ إن الروم أهل كتاب": "قال الشيخ إن الروم أهل كتاب.",
+        "؟هل أنت متأكد": "هل أنت متأكد؟",
+        "!يا ليت الشباب يعود": "يا ليت الشباب يعود!",
+        "،ثم مضى في طريقه": "ثم مضى في طريقه،",
+        # Leading whitespace must be preserved.
+        "  .قال وكأنه يستعيد": "  قال وكأنه يستعيد.",
+    }
+    for broken, expected in cases.items():
+        assert repair_arabic_text(broken) == expected, f"{broken!r} -> {expected!r}"
+
+
+def test_repair_arabic_leaves_legitimate_leading_punctuation_alone():
+    # A line that legitimately starts with an ellipsis: the second character
+    # is a dot, not a letter, so the rule must not fire.
+    assert repair_arabic_text("...قال الرجل") == "...قال الرجل"
+    # A line that already ends in terminal punctuation: the leading mark is a
+    # duplicate and moving it would produce "...."  corruption.
+    assert repair_arabic_text(".قال الرجل.") == ".قال الرجل."
+    # A leading mark followed by a digit or space is not the defect.
+    assert repair_arabic_text(". 12: القسم") == ". 12: القسم"
+    assert repair_arabic_text(".!").strip() == ".!"
+
+
+def test_repair_arabic_never_touches_latin_lines():
+    # ".NET Framework" begins with a dot followed by a letter but is not RTL;
+    # the rule must not rewrite it.
+    assert repair_arabic_text(".NET Framework 4.5") == ".NET Framework 4.5"
+    assert repair_arabic_text("The sun will not set.") == "The sun will not set."
 
 
 def test_repair_arabic_leaves_correct_text_alone():

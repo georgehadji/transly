@@ -5,11 +5,11 @@ lightweight heuristics (language support, script detection, length, formatting)
 to choose between DeepL and an OpenRouter LLM.
 """
 
-import unicodedata
 from dataclasses import dataclass
 
 from services.shared.constants import DEEPL_SUPPORTED
 from services.shared.models import TRANSLATION_MODEL_CHEAP, TRANSLATION_MODEL_STRONG
+from services.shared.scripts import script_matches_language
 
 # Heuristic: segments below this length are candidates for DeepL.
 _DEEPL_MAX_LENGTH = 1000
@@ -76,35 +76,10 @@ class SegmentClassifier:
     def _script_matches_language(text: str, language: str) -> bool:
         """Validate that `text` contains characters expected for `language`.
 
-        This prevents routing empty, mis-encoded, or mismatched segments to
-        DeepL. For languages that share a script (e.g., Latin) we accept any
-        Latin text; for Arabic we require at least one Arabic script character
-        or common punctuation.
+        Shared implementation in services.shared.scripts so QA's Consistency
+        Agent uses the same ranges to detect untranslated output.
         """
-        if not text.strip():
-            return False
-
-        stripped = text.strip()
-
-        if language == "ar":
-            return any(
-                "\u0600" <= char <= "\u06FF"
-                or "\u0750" <= char <= "\u077F"
-                or "\u08A0" <= char <= "\u08FF"
-                or "\uFB50" <= char <= "\uFDFF"
-                or "\uFE70" <= char <= "\uFEFF"
-                for char in stripped
-            )
-
-        if language in {"el", "grc"}:
-            return any(
-                "\u0370" <= char <= "\u03FF"
-                or "\u1F00" <= char <= "\u1FFF"
-                for char in stripped
-            )
-
-        # Latin-script languages: require at least one letter-like character.
-        return any(unicodedata.category(char).startswith("L") for char in stripped)
+        return script_matches_language(text, language)
 
     @staticmethod
     def normalize_language_code(code: str) -> str:

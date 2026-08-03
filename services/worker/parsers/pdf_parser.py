@@ -23,7 +23,7 @@ class PdfParser(DocumentParser):
             title=os.path.basename(file_path),
             metadata={"source": "pdf", "page_count": doc.page_count},
         )
-        current_chapter = Chapter(title="Document", index=0)
+        current_chapter = Chapter(title=None, index=0)
 
         for page_idx, page in enumerate(doc):
             blocks = page.get_text("blocks")
@@ -65,7 +65,7 @@ class PdfParser(DocumentParser):
             ast.chapters.append(current_chapter)
 
         if not ast.chapters:
-            ast.chapters.append(Chapter(title="Document", index=0))
+            ast.chapters.append(Chapter(title=None, index=0))
 
         doc.close()
         return ast

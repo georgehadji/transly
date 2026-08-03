@@ -1,0 +1,32 @@
+"""Tests for application configuration validation."""
+
+import pytest
+
+from services.api.config import (
+    MIN_SECRET_KEY_LENGTH,
+    PLACEHOLDER_SECRET_KEYS,
+    Settings,
+)
+
+
+def test_settings_reject_placeholder_secret_key():
+    """E1: the shipped placeholder must refuse to boot.
+
+    Project API keys are HMAC-SHA256 over the project id keyed by SECRET_KEY,
+    so anyone who knows the default can derive a valid key for any project.
+    Failing at startup is what surfaces a weak value at all.
+    """
+    for placeholder in PLACEHOLDER_SECRET_KEYS:
+        with pytest.raises(ValueError, match="placeholder"):
+            Settings(_env_file=None, secret_key=placeholder)
+
+
+def test_settings_reject_short_secret_key():
+    with pytest.raises(ValueError, match="at least 32"):
+        Settings(_env_file=None, secret_key="short")
+
+
+def test_settings_accept_a_strong_secret_key():
+    strong = "x" * (MIN_SECRET_KEY_LENGTH + 1)
+    settings = Settings(_env_file=None, secret_key=strong)
+    assert settings.secret_key == strong

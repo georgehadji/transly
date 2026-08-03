@@ -47,10 +47,14 @@ def _document_mock(**overrides):
     return document
 
 
-def test_list_projects(client):
+def test_list_projects(client, monkeypatch):
+    # Listing every project needs the admin key; see test_auth_hardening.py.
+    from services.api import auth
+
+    monkeypatch.setattr(auth.settings, "admin_api_key", "test-admin-key")
     project = _project_mock()
     with patch("services.api.routers.projects.list_projects", new=AsyncMock(return_value=[project])):
-        response = client.get("/projects")
+        response = client.get("/projects", headers={"Authorization": "Bearer test-admin-key"})
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 1

@@ -4,7 +4,7 @@ import {
   ProjectCreate,
   ProjectResponse,
 } from "@transly/shared";
-import { getProjectKey } from "./auth";
+import { getKnownProjectIds, getProjectKey } from "./auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -38,8 +38,14 @@ async function fetchJson<T>(
 }
 
 export async function getProjects(): Promise<ProjectResponse[]> {
-  // Listing projects is intentionally public in the current auth model.
-  return fetchJson<ProjectResponse[]>("/projects");
+  // Built from the project keys this browser holds rather than from the API's
+  // listing route, which now requires an admin key. Enumerating every project
+  // was what turned the public key-recovery route into a way to read them all.
+  const ids = getKnownProjectIds();
+  const projects = await Promise.all(
+    ids.map((id) => getProject(id).catch(() => null))
+  );
+  return projects.filter((p): p is ProjectResponse => p !== null);
 }
 
 export async function createProject(data: ProjectCreate): Promise<ProjectResponse> {

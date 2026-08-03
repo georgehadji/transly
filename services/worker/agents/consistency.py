@@ -1,5 +1,6 @@
-"""Consistency agent — basic length and script checks."""
+"""Consistency agent — length, quote, and untranslated-output checks."""
 
+from services.shared.scripts import dominant_script_language, script_matches_language
 from services.worker.agents.base import QAAgent, QAFlag
 
 
@@ -40,5 +41,63 @@ class ConsistencyAgent(QAAgent):
                     message="Quote count differs between source and target",
                 )
             )
+
+        flags.extend(self._check_untranslated(source_text, target_text, source_lang, target_lang))
+
+        return flags
+
+    @staticmethod
+    def _check_untranslated(
+        source_text: str,
+        target_text: str,
+        source_lang: str,
+        target_lang: str,
+    ) -> list[QAFlag]:
+        """Deterministic, LLM-free detection of output that never got translated.
+
+        The Arabic run produced three segments marked `translated` whose target
+        text was still Arabic: the provider returned the source unchanged and
+        nothing noticed. Two signals catch that without spending a judge call:
+
+        1. Target identical to source. Only meaningful when the text carries
+           letters (a pure number or punctuation segment is legitimately
+           unchanged).
+        2. Target still dominated by the *source* script while the target
+           language uses a different script. Same-script pairs (en -> sv) can
+           never fire this branch, which is what keeps it safe.
+        """
+        if not target_text:
+            return []
+
+        target = target_text.strip()
+        source = source_text.strip()
+        flags = []
+
+        if target == source and dominant_script_language(source) is not None:
+            flags.append(
+                QAFlag(
+                    agent="consistency",
+                    severity="error",
+                    message="Target text is identical to the source (untranslated)",
+                )
+            )
+            return flags
+
+        if source_lang and target_lang and source_lang.lower() != target_lang.lower():
+            detected = dominant_script_language(target)
+            if (
+                detected == source_lang.lower()
+                and not script_matches_language(target, target_lang)
+            ):
+                flags.append(
+                    QAFlag(
+                        agent="consistency",
+                        severity="error",
+                        message=(
+                            "Target text is still in the source script "
+                            f"({source_lang}) rather than {target_lang} (untranslated)"
+                        ),
+                    )
+                )
 
         return flags

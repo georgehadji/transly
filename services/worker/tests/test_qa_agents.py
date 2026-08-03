@@ -108,3 +108,68 @@ def test_consistency_agent_detects_length_mismatch():
         target_lang="el",
     )
     assert any("ratio" in f.message for f in flags)
+
+
+def test_consistency_agent_flags_unchanged_arabic_output():
+    """C1 regression: three Arabic paragraphs were marked `translated` while
+    the target text was still Arabic; nothing noticed."""
+    agent = ConsistencyAgent()
+    flags = agent.check(
+        source_text="قال الشيخُ إنَّ الرّومَ أهلُ كتاب.",
+        target_text="قال الشيخُ إنَّ الرّومَ أهلُ كتاب.",
+        source_lang="ar",
+        target_lang="el",
+    )
+    assert any(f.severity == "error" and "untranslated" in f.message for f in flags)
+
+
+def test_consistency_agent_flags_target_still_in_source_script():
+    agent = ConsistencyAgent()
+    # Greek source returned unchanged to English.
+    flags = agent.check(
+        source_text="Ὁ ἥλιος δὲν θὰ δύσει.",
+        target_text="Ὁ ἥλιος δὲν θὰ δύσει.",
+        source_lang="el",
+        target_lang="en",
+    )
+    assert any(f.severity == "error" and "untranslated" in f.message for f in flags)
+
+    # Provider answered with source text but the caller changed the wording
+    # slightly, so the equality check misses it and the script check must not.
+    flags = agent.check(
+        source_text="قال الشيخُ إنَّ الرّومَ أهلُ كتاب.",
+        target_text="قال الشيخ إنَّ الرّوم أهل كتاب.",
+        source_lang="ar",
+        target_lang="el",
+    )
+    assert any(f.severity == "error" and "source script" in f.message for f in flags)
+
+
+def test_consistency_agent_accepts_same_script_pairs():
+    # en -> sv share the Latin script; a Latin target is not evidence of an
+    # untranslated segment, or every correctly translated pair would flag.
+    agent = ConsistencyAgent()
+    flags = agent.check(
+        source_text="The sun will not set.",
+        target_text="Solen kommer inte att gå ner.",
+        source_lang="en",
+        target_lang="sv",
+    )
+    assert not any(f.severity == "error" for f in flags)
+
+
+def test_consistency_agent_does_not_flag_identical_numbers():
+    agent = ConsistencyAgent()
+    flags = agent.check("42", "42", source_lang="en", target_lang="sv")
+    assert not any(f.severity == "error" for f in flags)
+
+
+def test_consistency_agent_accepts_a_real_translation():
+    agent = ConsistencyAgent()
+    flags = agent.check(
+        source_text="Ὁ ἥλιος δὲν θὰ δύσει.",
+        target_text="The sun will not set.",
+        source_lang="el",
+        target_lang="en",
+    )
+    assert not any(f.severity == "error" for f in flags)

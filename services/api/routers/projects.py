@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.api.auth import derive_project_key
+from services.api.auth import derive_project_key, require_admin_key
 from services.api.crud import create_project, get_project, list_projects
 from services.api.database import get_db
 from services.shared.schemas import ProjectCreate, ProjectResponse
@@ -28,8 +28,16 @@ async def create_project_endpoint(
     return _project_with_key(project)
 
 
-@router.get("", response_model=list[ProjectResponse])
+@router.get("", response_model=list[ProjectResponse], dependencies=[Depends(require_admin_key)])
 async def list_projects_endpoint(db: AsyncSession = Depends(get_db)) -> list[ProjectResponse]:
+    """List every project. Requires the admin key.
+
+    This used to be public. Combined with GET /projects/{id}, which hands back
+    a project's API key so a lost key can be recovered, that let an
+    unauthenticated caller enumerate every project and then read all of its
+    documents and segments. Recovery is only meant to work for someone who
+    already knows the project id, so the id must not be discoverable.
+    """
     projects = await list_projects(db)
     return [ProjectResponse.model_validate(p) for p in projects]
 
