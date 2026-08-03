@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     openrouter_api_key: str | None = None
     deepl_api_key: str | None = None
 
+    # A2: retry QA-error segments on the strong tier. Off by default: it
+    # multiplies cost whenever the QA signal is noisy, so it stays off until
+    # per-pair false-positive rates are measured with the eval harness.
+    escalation_enabled: bool = False
+
     # Required to list every project. Unset means the listing endpoint is
     # disabled, which is the safe default: without it, reading a project needs
     # its id, and ids are not enumerable.

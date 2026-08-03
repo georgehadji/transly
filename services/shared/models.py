@@ -9,6 +9,8 @@ Secrets do not belong here. API keys live in services.api.config.Settings,
 which reads them from the environment.
 """
 
+from dataclasses import dataclass
+
 # --- Provider endpoints ------------------------------------------------------
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -35,6 +37,39 @@ DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
 # than the gpt-4o it supersedes.
 TRANSLATION_MODEL_CHEAP = "qwen/qwen3.7-plus"
 TRANSLATION_MODEL_STRONG = "openai/gpt-5.6-terra"
+
+
+@dataclass(frozen=True)
+class ModelTier:
+    """A (cheap, strong) pair for one language direction.
+
+    Frozen because a tier is a value; immutability is the house style
+    (TranslationStrategy is already frozen=True).
+    """
+
+    cheap: str
+    strong: str
+
+
+# A1: model ranking is not stable across language pairs - claude-sonnet-5 is
+# fifth on the el/ar books and first on Korean - so two global constants cannot
+# express routing. Unlisted pairs fall back to DEFAULT_TIER.
+DEFAULT_TIER = ModelTier(
+    cheap=TRANSLATION_MODEL_CHEAP,
+    strong=TRANSLATION_MODEL_STRONG,
+)
+
+MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
+    ("ko", "en"): ModelTier(
+        cheap="deepseek/deepseek-v4-flash-0731",
+        strong="anthropic/claude-sonnet-5",
+    ),
+}
+
+
+def tier_for(source: str, target: str) -> ModelTier:
+    """Return the (cheap, strong) model tier for a language direction."""
+    return MODEL_ROUTES.get((source, target), DEFAULT_TIER)
 
 # Tried in order after the model the classifier asked for. One vendor each, so
 # a single provider outage cannot exhaust the chain.

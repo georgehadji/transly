@@ -1,0 +1,6 @@
+{"source": "Τα μάτια της.", "target": "Her eyes.", "label": "GOOD"}
+{"source": "Καλημέρα.", "target": "Good morning.", "label": "GOOD"}
+{"source": "Ὁ ἥλιος δὲν θὰ δύσει.", "target": "The sun will not set.", "label": "GOOD"}
+{"source": "Αυτή είναι μια απλή πρόταση.", "target": "This is a simple sentence.", "label": "GOOD"}
+{"source": "Η μετάφραση είναι μια τέχνη.", "target": "The translation is being an art of the people.", "label": "POOR"}
+{"source": "Ἀπαγορεύεται ἡ ἀναδημοσίευση μέρους ἢ ὅλου τοῦ κειμένου.", "target": "No republish text.", "label": "POOR"}

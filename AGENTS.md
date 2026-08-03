@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Transly is a book/document translation platform. It currently supports Greek, English, Swedish, and Arabic (expandable), uses DeepL + multiple LLMs via OpenRouter, routes segments to the best engine, and provides a human-in-the-loop editor in web and desktop (Tauri) form.
+Transly is a book/document translation platform. It currently supports Greek, English, Swedish, Arabic, and Korean (expandable), uses DeepL + multiple LLMs via OpenRouter, routes segments to the best engine, and provides a human-in-the-loop editor in web and desktop (Tauri) form.
 
 ## Build Commands
 

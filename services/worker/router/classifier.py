@@ -7,16 +7,16 @@ to choose between DeepL and an OpenRouter LLM.
 
 from dataclasses import dataclass
 
-from services.shared.constants import DEEPL_SUPPORTED
-from services.shared.models import TRANSLATION_MODEL_CHEAP, TRANSLATION_MODEL_STRONG
+from services.shared.constants import DEEPL_SUPPORTED, TM_ROUTE_DOWN_THRESHOLD
+from services.shared.models import DEFAULT_TIER, tier_for
 from services.shared.scripts import script_matches_language
 
 # Heuristic: segments below this length are candidates for DeepL.
 _DEEPL_MAX_LENGTH = 1000
 
 # Model ids live in services.shared.models; see the note there on why.
-_DEFAULT_CHEAP_MODEL = TRANSLATION_MODEL_CHEAP
-_DEFAULT_STRONG_MODEL = TRANSLATION_MODEL_STRONG
+_DEFAULT_CHEAP_MODEL = DEFAULT_TIER.cheap
+_DEFAULT_STRONG_MODEL = DEFAULT_TIER.strong
 
 
 @dataclass(frozen=True)
@@ -38,17 +38,29 @@ class SegmentClassifier:
         text: str,
         source_lang: str,
         target_lang: str,
+        tm_distance: float | None = None,
     ) -> TranslationStrategy:
+        """Pick a translation strategy for a single segment.
+
+        `tm_distance` is the closest translation-memory distance for the
+        segment, when one exists. Below TM_ROUTE_DOWN_THRESHOLD the few-shot
+        example carries the difficulty, so the cheap tier is forced even for
+        text the complexity heuristic would otherwise escalate.
+        """
         source_lang = source_lang.lower().strip()
         target_lang = target_lang.lower().strip()
 
         if self._should_use_deepl(text, source_lang, target_lang):
             return TranslationStrategy(provider="deepl", model="deepl")
 
-        if self._is_complex(text):
-            return TranslationStrategy(provider="openrouter", model=_DEFAULT_STRONG_MODEL)
+        tier = tier_for(source_lang, target_lang)
+        close_tm_match = (
+            tm_distance is not None and tm_distance < TM_ROUTE_DOWN_THRESHOLD
+        )
+        if self._is_complex(text) and not close_tm_match:
+            return TranslationStrategy(provider="openrouter", model=tier.strong)
 
-        return TranslationStrategy(provider="openrouter", model=_DEFAULT_CHEAP_MODEL)
+        return TranslationStrategy(provider="openrouter", model=tier.cheap)
 
     def _should_use_deepl(self, text: str, source_lang: str, target_lang: str) -> bool:
         if source_lang not in DEEPL_SUPPORTED or target_lang not in DEEPL_SUPPORTED:
@@ -95,5 +107,7 @@ class SegmentClassifier:
             "svenska": "sv",
             "arabic": "ar",
             "ara": "ar",
+            "korean": "ko",
+            "kor": "ko",
         }
         return aliases.get(code, code)

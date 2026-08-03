@@ -1,5 +1,7 @@
 """Fluency agent using a lightweight LLM judge."""
 
+import threading
+
 from services.shared.models import QA_JUDGE_MODEL
 from services.worker.agents.base import QAAgent, QAFlag, verdict
 from services.worker.router.clients.openrouter import OpenRouterClient
@@ -12,6 +14,13 @@ class FluencyAgent(QAAgent):
     def __init__(self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL):
         self.client = client or OpenRouterClient()
         self.model = model
+        # Per-thread: the agent is shared across the worker's translation
+        # threads; see HallucinationAgent for why this is thread-local.
+        self._local = threading.local()
+
+    @property
+    def last_cost_milli_cents(self) -> int:
+        return getattr(self._local, "cost_milli_cents", 0)
 
     def check(
         self,
@@ -21,6 +30,10 @@ class FluencyAgent(QAAgent):
         target_lang: str,
         glossary: list[dict] | None = None,
     ) -> list[QAFlag]:
+        # Reset first: the empty-target path below returns an error flag
+        # without calling the judge, and a stale value from the previous
+        # segment on this pool thread would otherwise be billed to this one.
+        self._local.cost_milli_cents = 0
         if not target_text:
             return [
                 QAFlag(
@@ -42,6 +55,10 @@ class FluencyAgent(QAAgent):
                 model=self.model,
                 system_prompt="You are a strict translation quality judge. Output only the requested format.",
                 user_prompt=prompt,
+            )
+            # D1: attribute judge spend; stub clients report zero.
+            self._local.cost_milli_cents = round(
+                getattr(response, "cost_usd", 0.0) * 100_000
             )
             if verdict(response.text, ("GOOD", "OKAY", "POOR")) == "POOR":
                 return [

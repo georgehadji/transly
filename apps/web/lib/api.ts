@@ -248,6 +248,7 @@ export interface DashboardResponse {
   total_segments: number;
   segments_by_status: Record<string, number>;
   total_cost_milli_cents: number;
+  total_qa_cost_milli_cents: number;
   cost_by_model: Record<string, number>;
   qa_flags_by_severity: Record<string, number>;
   qa_flags_by_agent: Record<string, number>;
@@ -257,6 +258,12 @@ export interface DashboardResponse {
     filename: string;
     status: string;
     segment_count: number;
+  }>;
+  terminology_variance: Array<{
+    source_term: string;
+    target_term: string;
+    total_segments: number;
+    renderings: Record<string, number>;
   }>;
 }
 

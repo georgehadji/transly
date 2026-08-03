@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SUPPORTED_LANGUAGES = ["el", "en", "sv", "ar"] as const;
+export const SUPPORTED_LANGUAGES = ["el", "en", "sv", "ar", "ko"] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -9,6 +9,7 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   en: "English",
   sv: "Swedish (Svenska)",
   ar: "Arabic (العربية)",
+  ko: "Korean (한국어)",
 };
 
 export const RTL_LANGUAGES: readonly string[] = ["ar"];

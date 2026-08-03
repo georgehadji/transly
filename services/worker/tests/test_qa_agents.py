@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from services.worker.agents.base import verdict
+from services.worker.agents.base import QAAgent, verdict
 from services.worker.agents.consistency import ConsistencyAgent
 from services.worker.agents.fluency import FluencyAgent
 from services.worker.agents.hallucination import HallucinationAgent
@@ -12,16 +12,18 @@ from services.worker.agents.terminology import TerminologyAgent
 @dataclass
 class _Reply:
     text: str
+    cost_usd: float = 0.0
 
 
 class _StubClient:
     """Stands in for OpenRouterClient, returning a canned judge reply."""
 
-    def __init__(self, text: str):
+    def __init__(self, text: str, cost_usd: float = 0.0):
         self._text = text
+        self._cost_usd = cost_usd
 
     def translate(self, model, system_prompt, user_prompt):
-        return _Reply(self._text)
+        return _Reply(self._text, self._cost_usd)
 
 
 def test_terminology_agent_detects_missing_term():
@@ -173,3 +175,79 @@ def test_consistency_agent_accepts_a_real_translation():
         target_lang="en",
     )
     assert not any(f.severity == "error" for f in flags)
+
+
+def test_qa_agents_attribute_judge_spend():
+    """D1 regression: QA ran two LLM judges per segment but nothing recorded
+    the spend; reported cost understated a 10,581-segment book by ~21,000
+    calls."""
+    agent = HallucinationAgent(
+        client=_StubClient("NO. Nothing added.", cost_usd=0.000123),
+    )
+    agent.check("Ήρθε.", "He came.", "el", "en")
+    assert agent.last_cost_milli_cents == 12  # round(0.000123 * 100_000)
+
+    fluent = FluencyAgent(
+        client=_StubClient("GOOD. Reads naturally.", cost_usd=0.000234),
+    )
+    fluent.check("Καλημέρα.", "Good morning.", "el", "en")
+    assert fluent.last_cost_milli_cents == 23
+
+
+def test_qa_pipeline_returns_flags_and_accumulated_cost():
+    """QAPipeline.run returns (flags, cost_milli_cents); deterministic agents
+    contribute zero, LLM-backed agents contribute their last judge call."""
+    from services.worker.agents.pipeline import QAPipeline
+
+    fluency = FluencyAgent(client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0001))
+    hallucination = HallucinationAgent(
+        client=_StubClient("NO. Nothing added.", cost_usd=0.0002)
+    )
+    pipeline = QAPipeline(agents=[fluency, hallucination])
+
+    flags, cost = pipeline.run(
+        source_text="Ήρθε.",
+        target_text="He came.",
+        source_lang="el",
+        target_lang="en",
+    )
+    assert flags == []
+    assert cost == 30  # 10 + 20 milli-cents
+
+
+def test_qa_pipeline_cost_survives_agent_failure():
+    from services.worker.agents.pipeline import QAPipeline
+
+    class _Boom(QAAgent):
+        name = "boom"
+
+        def check(self, *args, **kwargs):
+            raise RuntimeError("judge down")
+
+    pipeline = QAPipeline(agents=[_Boom()])
+    flags, cost = pipeline.run("a", "b", "el", "en")
+    assert any(f.severity == "info" for f in flags)
+    assert cost == 0
+
+
+def test_qa_agents_do_not_leave_stale_cost_on_empty_target():
+    """A judge call that never happens must not bill the previous segment's
+    cost: the agent instance is shared across worker threads, and the
+    empty-target path returns without calling the judge."""
+    agent = HallucinationAgent(
+        client=_StubClient("NO. Nothing added.", cost_usd=0.0005),
+    )
+    agent.check("Ήρθε.", "He came.", "el", "en")
+    assert agent.last_cost_milli_cents == 50
+
+    # Empty target: no judge call, so the cost must reset to zero.
+    agent.check("", "", "el", "en")
+    assert agent.last_cost_milli_cents == 0
+
+    fluent = FluencyAgent(
+        client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0005),
+    )
+    fluent.check("Καλημέρα.", "Good morning.", "el", "en")
+    assert fluent.last_cost_milli_cents == 50
+    fluent.check("Καλημέρα.", "", "el", "en")
+    assert fluent.last_cost_milli_cents == 0

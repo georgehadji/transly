@@ -72,6 +72,8 @@ class Segment(Base):
     index = Column(Integer, default=0, nullable=False)
     model_used = Column(String(100))
     cost = Column(Integer, default=0)  # cost in milli-cents for precision
+    qa_cost = Column(Integer, default=0)  # QA judge spend, milli-cents, kept
+    # separate from `cost` so "what did translation cost" stays answerable
     qa_flags = Column(JSON, default=dict)
     metadata_ = Column("metadata", JSON, default=dict)
 

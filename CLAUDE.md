@@ -22,6 +22,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `python -m pytest services/api/tests services/worker/tests -v` — full backend suite
 - `pytest services/worker/tests/test_classifier.py -v` — single file example
 - `pytest services/api/tests/test_routers.py::test_name -v` — single test example
+- Live model evals live in `services/worker/evals/` and are deliberately NOT part
+  of the suite (they pay for tokens); CI runs only the dataset schema check.
+- QA escalation is gated behind the `ESCALATION_ENABLED` setting (default off)
+  until per-pair false-positive rates are measured with the eval harness.
 
 ### Desktop
 - `cd apps/web && pnpm build` — build static export first (Tauri serves it)
@@ -29,7 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Architecture Overview
 
-Transly is a book/document translation platform (currently `el`, `en`, `sv`, `ar`) with a Next.js web app, a Tauri desktop shell, a FastAPI backend, and Celery workers. It's a pnpm/Turbo monorepo:
+Transly is a book/document translation platform (currently `el`, `en`, `sv`, `ar`, `ko`) with a Next.js web app, a Tauri desktop shell, a FastAPI backend, and Celery workers. It's a pnpm/Turbo monorepo:
 
 ```
 apps/web        Next.js 14 App Router frontend

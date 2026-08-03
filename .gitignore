@@ -64,6 +64,10 @@ infra/volumes/
 # Tauri
 target/
 
+# Agent tooling state (machine-local; not part of the product)
+.claude/
+.reasonix/
+
 # Next.js
 .next/
 out/

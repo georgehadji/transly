@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 from services.worker.router.gateway import (
     DEEPL_MILLI_CENTS_PER_CHAR,
+    ModelHealth,
     TranslationGateway,
+    order_models_by_health,
 )
 
 
@@ -82,3 +84,48 @@ def test_deepl_failure_falls_back_to_openrouter():
     gateway = TranslationGateway(deepl=_FailingDeepL(), openrouter=_StubOpenRouter())
     result = gateway.translate("text", "el", "en", provider="deepl", model="openai/gpt-4o")
     assert result.model == "openai/gpt-4o"
+
+
+def test_order_models_by_health_keeps_configured_order_without_evidence():
+    """A4: with no health data every model is treated as healthy and the
+    configured order (requested model first) must win."""
+    models = ["model-a", "model-b", "model-c"]
+    assert order_models_by_health(models, {}) == models
+
+
+def test_order_models_by_health_sinks_a_failing_model():
+    """A4 regression: google/gemini-1.5-flash-latest sat in the fallback chain
+    returning HTTP 400 and was retried first on every segment; a model failing
+    every call must sink to last."""
+    health = {
+        "model-a": ModelHealth(),
+        "model-b": ModelHealth(),
+    }
+    health["model-a"].record(True)
+    health["model-b"].record(False)
+    health["model-b"].record(False)
+
+    # model-b has failed every call (0.0); model-a has one success (1.0), so
+    # model-a leads even though it was configured second.
+    ordered = order_models_by_health(["model-b", "model-a"], health)
+    assert ordered == ["model-a", "model-b"]
+
+    # A mixed record (0.5) ranks between the healthy and the dead model.
+    health["model-c"] = ModelHealth()
+    health["model-c"].record(True)
+    health["model-c"].record(False)
+    ordered = order_models_by_health(["model-c", "model-b", "model-a"], health)
+    assert ordered == ["model-a", "model-c", "model-b"]
+
+
+def test_model_health_rolling_window_forgets_old_failures():
+    health = ModelHealth()
+    for _ in range(19):
+        health.record(False)
+    health.record(True)
+    assert health.success_rate == 0.05
+
+    # Fill the window with successes; the old failures roll out.
+    for _ in range(25):
+        health.record(True)
+    assert health.success_rate == 1.0

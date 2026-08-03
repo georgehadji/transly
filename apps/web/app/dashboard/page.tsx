@@ -65,6 +65,10 @@ export default function DashboardPage() {
               title="Total Cost"
               value={`$${(dashboard.total_cost_milli_cents / 100_000).toFixed(4)}`}
             />
+            <MetricCard
+              title="QA Cost"
+              value={`$${(dashboard.total_qa_cost_milli_cents / 100_000).toFixed(4)}`}
+            />
 
             <div className="rounded-lg border p-4">
               <h3 className="mb-3 font-medium">Segments by Status</h3>
@@ -102,6 +106,34 @@ export default function DashboardPage() {
                           </span>
                         ))}
                       </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="md:col-span-2 lg:col-span-3 rounded-lg border p-4">
+              <h3 className="mb-3 font-medium">Terminology Variance</h3>
+              {dashboard.terminology_variance.length === 0 ? (
+                <p className="text-sm text-gray-500">No glossary terms yet</p>
+              ) : (
+                <ul className="divide-y">
+                  {dashboard.terminology_variance.map((term) => (
+                    <li key={term.source_term} className="py-2">
+                      <div className="text-sm">
+                        <span className="font-medium">{term.source_term}</span>
+                        <span className="text-gray-500">
+                          {" "}→ expected {term.target_term} · {term.total_segments} segments
+                        </span>
+                      </div>
+                      <ul className="mt-1 space-y-0.5 text-xs text-gray-600">
+                        {Object.entries(term.renderings).map(([rendering, count]) => (
+                          <li key={rendering} className="flex justify-between gap-4">
+                            <span className="truncate">{rendering}</span>
+                            <span className="shrink-0 font-medium">{count}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </li>
                   ))}
                 </ul>

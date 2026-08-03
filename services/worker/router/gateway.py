@@ -26,6 +26,48 @@ class TranslationResult:
     cost: int  # milli-cents
 
 
+class ModelHealth:
+    """Rolling success window for one model.
+
+    A static fallback list cannot react to a model that starts failing mid-run
+    - google/gemini-1.5-flash-latest sat in the chain returning HTTP 400, and
+    deepseek-v4-flash returned null completions on 3 of 7 calls, and both were
+    retried first on every segment. A rolling window lets a failing model sink
+    to last within one document while a recovering one climbs back.
+    """
+
+    WINDOW = 20
+
+    def __init__(self) -> None:
+        self._outcomes: list[bool] = []  # True = success
+
+    def record(self, success: bool) -> None:
+        self._outcomes.append(success)
+        if len(self._outcomes) > self.WINDOW:
+            self._outcomes.pop(0)
+
+    @property
+    def success_rate(self) -> float:
+        if not self._outcomes:
+            return 1.0  # optimistic: no evidence yet, keep configured order
+        return sum(self._outcomes) / len(self._outcomes)
+
+
+def order_models_by_health(
+    models: list[str],
+    health: dict[str, ModelHealth],
+) -> list[str]:
+    """Order candidates by rolling success rate, configured order as tie-break.
+
+    Unknown models count as healthy (rate 1.0), so the configured order rules
+    until real evidence arrives; sorted() is stable, so ties preserve it.
+    """
+    return sorted(
+        models,
+        key=lambda m: -(health[m].success_rate if m in health else 1.0),
+    )
+
+
 class CircuitBreaker:
     """Simple in-memory circuit breaker for a single provider."""
 
@@ -74,6 +116,14 @@ class TranslationGateway:
         self.openrouter = openrouter or OpenRouterClient()
         self.deepl_breaker = CircuitBreaker()
         self.openrouter_breaker = CircuitBreaker()
+        # Per-model rolling health (A4), shared across every segment of the
+        # document this gateway instance was created for.
+        self._model_health: dict[str, ModelHealth] = {}
+
+    def _health(self, model: str) -> ModelHealth:
+        if model not in self._model_health:
+            self._model_health[model] = ModelHealth()
+        return self._model_health[model]
 
     def translate(
         self,
@@ -101,8 +151,11 @@ class TranslationGateway:
                 logger.warning("DeepL translation failed: %s", exc)
                 self.deepl_breaker.record_failure()
 
-        # Fallback to OpenRouter, starting with the requested model.
+        # Fallback to OpenRouter, starting with the requested model, ordered by
+        # rolling health: a model failing every call sinks to last within this
+        # document instead of being retried first on every segment.
         models = [model] + [m for m in FALLBACK_OPENROUTER_MODELS if m != model]
+        models = order_models_by_health(models, self._model_health)
         last_error: Exception | None = None
 
         if not self.openrouter_breaker.can_execute():
@@ -124,6 +177,7 @@ class TranslationGateway:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                 )
+                self._health(attempt_model).record(True)
                 self.openrouter_breaker.record_success()
                 return TranslationResult(
                     text=response.text,
@@ -134,6 +188,7 @@ class TranslationGateway:
                 )
             except Exception as exc:
                 logger.warning("OpenRouter model %s failed: %s", attempt_model, exc)
+                self._health(attempt_model).record(False)
                 last_error = exc
 
         self.openrouter_breaker.record_failure()

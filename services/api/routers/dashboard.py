@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.api.auth import require_project_key
 from services.api.crud import get_project
 from services.api.database import get_db
-from services.api.models import Chapter, Document, Segment, SegmentFeedback
+from services.api.models import (
+    Chapter,
+    Document,
+    GlossaryEntry,
+    Segment,
+    SegmentFeedback,
+)
 
 router = APIRouter(
     prefix="/projects/{project_id}/dashboard",
@@ -24,11 +30,66 @@ class DashboardResponse(BaseModel):
     total_segments: int
     segments_by_status: dict[str, int]
     total_cost_milli_cents: int
+    total_qa_cost_milli_cents: int
     cost_by_model: dict[str, int]
     qa_flags_by_severity: dict[str, int]
     qa_flags_by_agent: dict[str, int]
     model_performance: dict[str, dict[str, int]]
     documents: list[dict]
+    terminology_variance: list[dict]
+
+
+def _like_pattern(term: str) -> str:
+    """Escape LIKE wildcards in a glossary term so a '%' or '_' in user data
+    matches itself, not any sequence of characters."""
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def extract_rendering(target_text: str, expected_term: str, max_length: int = 200) -> str:
+    """The target-side rendering of a glossary term within one segment.
+
+    When the expected glossary translation appears in the target, that is the
+    rendering. Otherwise the segment demonstrably rendered the term some other
+    way, and the rendering is the target text itself (trimmed) so the reviewer
+    sees what was actually produced - turning the invisible variance (الروم as
+    Ρωμαίοι ×15, Ρώμη ×13, Ρομ, ...) into a reviewable list.
+    """
+    if expected_term and expected_term in target_text:
+        return expected_term
+    trimmed = target_text.strip()
+    if not trimmed:
+        return ""
+    return trimmed if len(trimmed) <= max_length else trimmed[:max_length] + "…"
+
+
+def build_terminology_variance(
+    entries: list[GlossaryEntry],
+    targets_for_term: dict[str, list[str]],
+) -> list[dict]:
+    """Per glossary term, the distinct target renderings and their counts.
+
+    `targets_for_term` maps a source term to the target texts of the segments
+    that contained it. Pure and testable; the endpoint only collects the data.
+    """
+    report = []
+    for entry in entries:
+        targets = targets_for_term.get(entry.source_term, [])
+        renderings: dict[str, int] = {}
+        for target in targets:
+            rendering = extract_rendering(target, entry.target_term)
+            if not rendering:
+                continue
+            renderings[rendering] = renderings.get(rendering, 0) + 1
+        report.append(
+            {
+                "source_term": entry.source_term,
+                "target_term": entry.target_term,
+                "total_segments": len(targets),
+                "renderings": renderings,
+            }
+        )
+    return report
 
 
 @router.get("", response_model=DashboardResponse)
@@ -63,6 +124,16 @@ async def get_dashboard(
     )
     cost_by_model_dict = {model or "unknown": int(cost) for model, cost in cost_by_model.all()}
     total_cost = sum(cost_by_model_dict.values())
+
+    # QA judge spend (D1): kept separate from translation cost so "what did
+    # translation cost" stays answerable.
+    qa_cost_row = await db.execute(
+        select(func.coalesce(func.sum(Segment.qa_cost), 0))
+        .join(Chapter, Segment.chapter_id == Chapter.id)
+        .join(Document, Chapter.document_id == Document.id)
+        .where(Document.project_id == project_id)
+    )
+    total_qa_cost = int(qa_cost_row.scalar_one())
 
     # QA flags
     segments_with_flags = await db.execute(
@@ -121,14 +192,49 @@ async def get_dashboard(
         for doc_id, filename, status, segment_count in doc_stats.all()
     ]
 
+    # Terminology variance (C3): the Arabic book's central term came out as
+    # Ρωμαίοι ×15, Ρώμη ×13, Ρωμαίων ×8 plus Ρομ/Ρόμ, and nothing surfaced it.
+    # For each glossary term, collect the distinct renderings and their counts.
+    glossary_entries = (
+        await db.execute(
+            select(GlossaryEntry).where(GlossaryEntry.project_id == project_id)
+        )
+    ).scalars().all()
+
+    targets_for_term: dict[str, list[str]] = {}
+    for entry in glossary_entries:
+        if not entry.source_term:
+            continue
+        term_targets = await db.execute(
+            select(Segment.target_text)
+            .join(Chapter, Segment.chapter_id == Chapter.id)
+            .join(Document, Chapter.document_id == Document.id)
+            .where(Document.project_id == project_id)
+            .where(Segment.target_text.isnot(None))
+            .where(
+                Segment.source_text.ilike(
+                    _like_pattern(entry.source_term), escape="\\"
+                )
+            )
+        )
+        targets_for_term[entry.source_term] = [
+            row[0] for row in term_targets.all() if row[0]
+        ]
+
+    terminology_variance = build_terminology_variance(
+        glossary_entries, targets_for_term
+    )
+
     return DashboardResponse(
         project_id=project_id,
         total_segments=total_segments,
         segments_by_status=segments_by_status,
         total_cost_milli_cents=total_cost,
+        total_qa_cost_milli_cents=total_qa_cost,
         cost_by_model=cost_by_model_dict,
         qa_flags_by_severity=severity_counts,
         qa_flags_by_agent=agent_counts,
         model_performance=model_performance,
         documents=documents,
+        terminology_variance=terminology_variance,
     )

@@ -2,6 +2,7 @@
 
 import pytest
 
+from services.shared.models import DEFAULT_TIER, MODEL_ROUTES
 from services.worker.router.classifier import (
     _DEFAULT_CHEAP_MODEL,
     _DEFAULT_STRONG_MODEL,
@@ -94,3 +95,74 @@ def test_classify_unsupported_language_uses_openrouter(classifier):
 def test_script_matches_language_empty_text(classifier):
     assert classifier._script_matches_language("", "el") is False
     assert classifier._script_matches_language("   ", "ar") is False
+
+
+def test_routed_pair_differs_from_the_default_tier(classifier):
+    """A1: a language pair in MODEL_ROUTES must route to its own tier, not the
+    global constants. Model ranking is not stable across pairs, so the pair
+    table is what expresses that."""
+    routed = MODEL_ROUTES[("ko", "en")]
+    assert routed != DEFAULT_TIER
+
+    # Latin text tagged ko fails the Hangul script check, so DeepL is skipped
+    # and a simple segment lands on the routed cheap model.
+    strategy = classifier.classify(
+        "A simple English sentence.",
+        source_lang="ko",
+        target_lang="en",
+    )
+    assert strategy.provider == "openrouter"
+    assert strategy.model == routed.cheap
+    assert strategy.model != DEFAULT_TIER.cheap
+
+    strategy = classifier.classify(
+        "Line one\nLine two\nLine three\nLine four\nLine five",
+        source_lang="ko",
+        target_lang="en",
+    )
+    assert strategy.model == routed.strong
+    assert strategy.model != DEFAULT_TIER.strong
+
+
+def test_close_tm_match_forces_the_cheap_tier(classifier):
+    """A3: a segment with a close approved TM match is nearly solved; the
+    few-shot example carries the difficulty, so complexity must not escalate
+    it to the strong tier."""
+    complex_text = "Line one\nLine two\nLine three\nLine four\nLine five"
+
+    close = classifier.classify(
+        complex_text, source_lang="el", target_lang="en", tm_distance=0.05
+    )
+    assert close.model == _DEFAULT_CHEAP_MODEL
+
+    far = classifier.classify(
+        complex_text, source_lang="el", target_lang="en", tm_distance=0.20
+    )
+    assert far.model == _DEFAULT_STRONG_MODEL
+
+    unknown = classifier.classify(
+        complex_text, source_lang="el", target_lang="en", tm_distance=None
+    )
+    assert unknown.model == _DEFAULT_STRONG_MODEL
+
+
+def test_korean_text_uses_deepl_when_deepl_supports_the_pair(classifier):
+    """F1: Korean is now a supported language and DeepL supports KO, so a
+    simple Hangul segment routes to DeepL."""
+    strategy = classifier.classify(
+        "안녕하세요, 오늘은 날씨가 좋습니다.",
+        source_lang="ko",
+        target_lang="en",
+    )
+    assert strategy.provider == "deepl"
+
+
+def test_korean_script_matches_hangul_only(classifier):
+    """F1 hardening: the old fallback accepted any Latin text for an unknown
+    code, so 'hello' tagged ko would route to DeepL as Korean."""
+    assert classifier._script_matches_language("안녕하세요", "ko") is True
+    assert classifier._script_matches_language("한국어 문장입니다.", "ko") is True
+    # Latin text tagged as Korean must NOT match Hangul.
+    assert classifier._script_matches_language("This is English.", "ko") is False
+    # A lone Latin letter inside Korean text still matches (mixed content).
+    assert classifier._script_matches_language("한국어 O", "ko") is True

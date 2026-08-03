@@ -97,3 +97,24 @@ def test_selected_models_are_priced():
     for name in ("TRANSLATION_MODEL_CHEAP", "TRANSLATION_MODEL_STRONG", "QA_JUDGE_MODEL"):
         model = getattr(models, name)
         assert model in models.MODEL_PRICING, f"{name} ({model}) missing from MODEL_PRICING"
+
+
+def test_routed_model_tiers_are_priced():
+    """A1: every model named in MODEL_ROUTES must appear in MODEL_PRICING,
+    the same load-bearing check the fallback chain already has."""
+    from services.shared import models
+
+    for pair, tier in models.MODEL_ROUTES.items():
+        for model in (tier.cheap, tier.strong):
+            assert model in models.MODEL_PRICING, (
+                f"{pair} tier model {model} missing from MODEL_PRICING"
+            )
+
+
+def test_default_tier_matches_the_global_constants():
+    from services.shared import models
+
+    assert models.DEFAULT_TIER == models.ModelTier(
+        cheap=models.TRANSLATION_MODEL_CHEAP,
+        strong=models.TRANSLATION_MODEL_STRONG,
+    )

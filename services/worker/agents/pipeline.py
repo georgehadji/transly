@@ -23,8 +23,16 @@ class QAPipeline:
         source_lang: str,
         target_lang: str,
         glossary: list[dict] | None = None,
-    ) -> list[QAFlag]:
+    ) -> tuple[list[QAFlag], int]:
+        """Run every agent, returning (flags, cost_milli_cents).
+
+        D1: cost is the judge spend accumulated from the LLM-backed agents
+        (fluency, hallucination), kept separate from translation `Segment.cost`
+        so "what did translation cost" stays answerable. Deterministic agents
+        report zero.
+        """
         flags = []
+        cost_milli_cents = 0
         for agent in self.agents:
             try:
                 agent_flags = agent.check(
@@ -43,4 +51,5 @@ class QAPipeline:
                         message=f"Agent failed: {e}",
                     )
                 )
-        return flags
+            cost_milli_cents += int(getattr(agent, "last_cost_milli_cents", 0))
+        return flags, cost_milli_cents

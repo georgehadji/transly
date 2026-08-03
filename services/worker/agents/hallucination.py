@@ -1,5 +1,7 @@
 """Hallucination detection agent."""
 
+import threading
+
 from services.shared.models import QA_JUDGE_MODEL
 from services.worker.agents.base import QAAgent, QAFlag, verdict
 from services.worker.router.clients.openrouter import OpenRouterClient
@@ -50,6 +52,14 @@ class HallucinationAgent(QAAgent):
     def __init__(self, client: OpenRouterClient | None = None, model: str = JUDGE_MODEL):
         self.client = client or OpenRouterClient()
         self.model = model
+        # Per-thread: the agent instance is shared across the worker's
+        # translation threads, and two threads writing a plain attribute
+        # would interleave and attribute each other's judge spend.
+        self._local = threading.local()
+
+    @property
+    def last_cost_milli_cents(self) -> int:
+        return getattr(self._local, "cost_milli_cents", 0)
 
     def check(
         self,
@@ -59,6 +69,10 @@ class HallucinationAgent(QAAgent):
         target_lang: str,
         glossary: list[dict] | None = None,
     ) -> list[QAFlag]:
+        # Reset first: the early-return paths below never call the judge, and
+        # a stale value from the previous segment on this pool thread would
+        # otherwise be billed to this one.
+        self._local.cost_milli_cents = 0
         if not target_text:
             return []
 
@@ -69,6 +83,11 @@ class HallucinationAgent(QAAgent):
                 user_prompt=_build_prompt(
                     source_text, target_text, source_lang, target_lang
                 ),
+            )
+            # D1: attribute judge spend. Stub clients in tests return replies
+            # without cost_usd, which read as zero.
+            self._local.cost_milli_cents = round(
+                getattr(response, "cost_usd", 0.0) * 100_000
             )
             if verdict(response.text, ("YES", "NO")) == "YES":
                 return [

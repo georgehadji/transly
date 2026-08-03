@@ -21,6 +21,7 @@ DEEPL_SOURCE_LANGUAGE_MAP = {
     "en": "EN",
     "sv": "SV",
     "ar": "AR",
+    "ko": "KO",
 }
 
 DEEPL_TARGET_LANGUAGE_MAP = {
@@ -28,6 +29,7 @@ DEEPL_TARGET_LANGUAGE_MAP = {
     "en": "EN-US",
     "sv": "SV",
     "ar": "AR",
+    "ko": "KO",
 }
 
 
