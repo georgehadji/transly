@@ -4,29 +4,19 @@ import logging
 import time
 from dataclasses import dataclass
 
+from services.shared.models import (
+    DEEPL_MILLI_CENTS_PER_CHAR,
+    TRANSLATION_FALLBACK_MODELS,
+)
 from services.worker.router.clients.deepl import DeepLClient
 from services.worker.router.clients.openrouter import OpenRouterClient
 from services.worker.router.prompts import build_translation_prompt
 
 logger = logging.getLogger(__name__)
 
-# Ordered fallback chain, tried after the model the classifier asked for.
-#
-# Spread across vendors on purpose: the previous chain was two OpenAI models
-# plus google/gemini-1.5-flash-latest, which OpenRouter no longer serves and
-# now returns "not a valid model ID", so one provider outage exhausted it.
-# Each entry is a different vendor and cheaper than the one before.
-FALLBACK_OPENROUTER_MODELS = [
-    "openai/gpt-4o",
-    "google/gemini-3.6-flash",
-    "deepseek/deepseek-v4-flash-0731",
-]
-
-# DeepL bills per source character, not per token, so its cost has to be
-# derived from the request rather than read off the response. At the Pro rate
-# of USD 25 per million characters: 2500 cents / 1e6 chars = 2.5 milli-cents
-# per character. Adjust if the plan changes.
-DEEPL_MILLI_CENTS_PER_CHAR = 2.5
+# Re-exported from services.shared.models, which is the single place model ids
+# and pricing are defined.
+FALLBACK_OPENROUTER_MODELS = TRANSLATION_FALLBACK_MODELS
 
 
 @dataclass

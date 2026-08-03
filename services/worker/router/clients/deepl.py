@@ -1,12 +1,14 @@
 """DeepL API client."""
 
-import os
 from dataclasses import dataclass
 
 import httpx
 
-DEEPL_API_URL = "https://api-free.deepl.com/v2/translate"
-DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
+from services.api.config import settings
+from services.shared.models import DEEPL_API_URL_FREE, DEEPL_API_URL_PRO
+
+# Aliased for existing callers; the values live in services.shared.models.
+DEEPL_API_URL = DEEPL_API_URL_FREE
 
 # ISO-639-1 code → DeepL API language code.
 #
@@ -54,7 +56,7 @@ class DeepLResponse:
 
 class DeepLClient:
     def __init__(self, api_key: str | None = None):
-        self.api_key = api_key or os.getenv("DEEPL_API_KEY")
+        self.api_key = api_key or settings.deepl_api_key
         if not self.api_key:
             raise ValueError("DEEPL_API_KEY is not set")
         self.base_url = DEEPL_API_URL_PRO if ":fx" not in self.api_key else DEEPL_API_URL

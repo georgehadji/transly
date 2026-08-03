@@ -9,13 +9,14 @@ import unicodedata
 from dataclasses import dataclass
 
 from services.shared.constants import DEEPL_SUPPORTED
+from services.shared.models import TRANSLATION_MODEL_CHEAP, TRANSLATION_MODEL_STRONG
 
 # Heuristic: segments below this length are candidates for DeepL.
 _DEEPL_MAX_LENGTH = 1000
 
-# Models used for non-DeepL segments, from cheaper to more capable.
-_DEFAULT_CHEAP_MODEL = "openai/gpt-4o-mini"
-_DEFAULT_STRONG_MODEL = "openai/gpt-4o"
+# Model ids live in services.shared.models; see the note there on why.
+_DEFAULT_CHEAP_MODEL = TRANSLATION_MODEL_CHEAP
+_DEFAULT_STRONG_MODEL = TRANSLATION_MODEL_STRONG
 
 
 @dataclass(frozen=True)

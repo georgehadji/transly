@@ -2,7 +2,11 @@
 
 import pytest
 
-from services.worker.router.classifier import SegmentClassifier
+from services.worker.router.classifier import (
+    _DEFAULT_CHEAP_MODEL,
+    _DEFAULT_STRONG_MODEL,
+    SegmentClassifier,
+)
 
 
 @pytest.fixture
@@ -63,7 +67,10 @@ def test_classify_complex_text_uses_strong_model(classifier):
         target_lang="en",
     )
     assert strategy.provider == "openrouter"
-    assert "gpt-4o" in strategy.model
+    # Assert the routing decision, not a model name, so swapping models does
+    # not break the test that guards the decision.
+    assert strategy.model == _DEFAULT_STRONG_MODEL
+    assert strategy.model != _DEFAULT_CHEAP_MODEL
 
 
 def test_classify_mismatched_script_falls_back_to_openrouter(classifier):

@@ -1,11 +1,18 @@
 """OpenRouter API client with retry and fallback."""
 
-import os
 from dataclasses import dataclass
 
 import httpx
 
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+from services.api.config import settings
+from services.shared.models import (
+    FALLBACK_MODEL_PRICING,
+    MODEL_PRICING,
+    OPENROUTER_CHAT_URL,
+)
+
+# Base URL derived from the chat endpoint so the host is stated in one place.
+OPENROUTER_BASE_URL = OPENROUTER_CHAT_URL.rsplit("/chat/completions", 1)[0]
 
 
 @dataclass
@@ -19,7 +26,7 @@ class OpenRouterResponse:
 
 class OpenRouterClient:
     def __init__(self, api_key: str | None = None):
-        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        self.api_key = api_key or settings.openrouter_api_key
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY is not set")
         self.client = httpx.Client(
@@ -56,7 +63,16 @@ class OpenRouterClient:
                 response.raise_for_status()
                 data = response.json()
                 choice = data["choices"][0]
-                message = choice["message"]["content"]
+                message = choice["message"].get("content")
+                # Some models answer 200 with a null or empty content field,
+                # e.g. when they stop on a filter or emit only reasoning. Treat
+                # that as a failure so the retry and the provider fallback
+                # chain can take over, rather than raising AttributeError.
+                if not message or not message.strip():
+                    raise RuntimeError(
+                        f"{model} returned an empty completion "
+                        f"(finish_reason={choice.get('finish_reason')!r})"
+                    )
                 usage = data.get("usage", {})
 
                 # Approximate cost; production should use model pricing
@@ -83,13 +99,6 @@ class OpenRouterClient:
         raise last_error or RuntimeError("OpenRouter request failed")
 
     def _estimate_cost(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
-        # Rough per-million-token pricing; keep updated with OpenRouter docs
-        pricing = {
-            "openai/gpt-4o-mini": (0.15, 0.6),
-            "openai/gpt-4o": (5.0, 15.0),
-            "anthropic/claude-3.5-sonnet": (3.0, 15.0),
-            "google/gemini-1.5-pro-latest": (3.5, 10.5),
-            "google/gemini-1.5-flash-latest": (0.35, 1.05),
-        }
-        input_price, output_price = pricing.get(model, (5.0, 15.0))
+        """Estimate spend in USD. Rates live in services.shared.models."""
+        input_price, output_price = MODEL_PRICING.get(model, FALLBACK_MODEL_PRICING)
         return (prompt_tokens * input_price + completion_tokens * output_price) / 1_000_000

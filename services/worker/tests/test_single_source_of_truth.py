@@ -1,0 +1,99 @@
+"""Guards the single-source-of-truth rule for model ids, endpoints and keys.
+
+Model ids and provider URLs churn. When the same string is written in several
+files, a deprecation becomes several silent breakages instead of one edit, and
+that is exactly how google/gemini-1.5-flash-latest survived in the fallback
+chain after OpenRouter stopped serving it. These tests fail if a literal
+creeps back in outside services/shared/models.py.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+SERVICES = Path(__file__).resolve().parents[2]
+SOURCE_OF_TRUTH = SERVICES / "shared" / "models.py"
+
+# Vendor-prefixed model ids, e.g. "openai/gpt-4o" or "cohere/rerank-4-fast".
+MODEL_ID = re.compile(
+    r"""["'](?:openai|anthropic|google|qwen|deepseek|cohere|voyageai|nvidia|"""
+    r"""meta-llama|mistralai)/[a-zA-Z0-9._:-]+["']"""
+)
+PROVIDER_URL = re.compile(r"""["']https://(?:openrouter\.ai|[a-z-]*\.?deepl\.com)[^"']*["']""")
+# os.getenv("...KEY"), which should come from Settings instead.
+RAW_KEY_READ = re.compile(r"""os\.(?:getenv|environ)\w*\(\s*["'][A-Z_]*(?:KEY|SECRET|TOKEN)["']""")
+
+
+def _python_sources() -> list[Path]:
+    return [
+        p
+        for p in SERVICES.rglob("*.py")
+        if "tests" not in p.parts
+        and "alembic" not in p.parts
+        and p != SOURCE_OF_TRUTH
+    ]
+
+
+def _offenders(pattern: re.Pattern) -> list[str]:
+    found = []
+    for path in _python_sources():
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            for match in pattern.findall(line):
+                found.append(f"{path.relative_to(SERVICES)}:{i}: {match}")
+    return found
+
+
+def test_source_of_truth_module_exists():
+    assert SOURCE_OF_TRUTH.is_file()
+
+
+def test_no_model_ids_outside_the_source_of_truth():
+    offenders = _offenders(MODEL_ID)
+    assert not offenders, (
+        "Model ids must be defined in services/shared/models.py and imported:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+def test_no_raw_credential_reads():
+    # Keys come from services.api.config.Settings, which validates them at
+    # startup. Reading os.environ directly bypasses that and spreads the
+    # variable name across the codebase.
+    offenders = _offenders(RAW_KEY_READ)
+    assert not offenders, (
+        "Read credentials from services.api.config.settings, not the environment:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+def test_no_provider_urls_outside_the_source_of_truth():
+    offenders = _offenders(PROVIDER_URL)
+    assert not offenders, (
+        "Provider endpoints must be defined in services/shared/models.py:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+@pytest.mark.parametrize("name", ["MODEL_PRICING", "TRANSLATION_FALLBACK_MODELS", "RERANK_MODELS"])
+def test_every_referenced_model_has_a_home(name):
+    from services.shared import models
+
+    assert getattr(models, name), f"{name} must not be empty"
+
+
+def test_fallback_models_are_priced():
+    from services.shared import models
+
+    unpriced = [m for m in models.TRANSLATION_FALLBACK_MODELS if m not in models.MODEL_PRICING]
+    assert not unpriced, f"Fallback models missing from MODEL_PRICING: {unpriced}"
+
+
+def test_selected_models_are_priced():
+    from services.shared import models
+
+    for name in ("TRANSLATION_MODEL_CHEAP", "TRANSLATION_MODEL_STRONG", "QA_JUDGE_MODEL"):
+        model = getattr(models, name)
+        assert model in models.MODEL_PRICING, f"{name} ({model}) missing from MODEL_PRICING"

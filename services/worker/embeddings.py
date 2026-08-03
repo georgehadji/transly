@@ -1,16 +1,19 @@
 """Embedding client for translation memory."""
 
-import os
 
 import httpx
 
-OPENROUTER_EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
-DEFAULT_EMBEDDING_MODEL = "openai/text-embedding-3-small"
+from services.api.config import settings
+from services.shared.models import EMBEDDING_MODEL, OPENROUTER_EMBEDDINGS_URL
+
+# Kept as an alias so existing callers keep working; the value is defined in
+# services.shared.models.
+DEFAULT_EMBEDDING_MODEL = EMBEDDING_MODEL
 
 
 class EmbeddingClient:
     def __init__(self, api_key: str | None = None, model: str = DEFAULT_EMBEDDING_MODEL):
-        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        self.api_key = api_key or settings.openrouter_api_key
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY is not set")
         self.model = model

@@ -1,14 +1,12 @@
 """Hallucination detection agent."""
 
+from services.shared.models import QA_JUDGE_MODEL
 from services.worker.agents.base import QAAgent, QAFlag, verdict
 from services.worker.router.clients.openrouter import OpenRouterClient
 from services.worker.router.prompts import _sanitize_user_text
 
-# Judge model. gpt-4o-mini could not read the source well enough on ar->el and
-# called faithful translations fabricated; on a hand-labelled set it produced 8
-# false positives out of 12. This model scored 0/12 with the prompt below while
-# still catching every injected fabrication, and costs less per token.
-JUDGE_MODEL = "deepseek/deepseek-v4-flash-0731"
+# Defined in services.shared.models, along with why this model was chosen.
+JUDGE_MODEL = QA_JUDGE_MODEL
 
 _SYSTEM = (
     "You audit translations for fabricated content. You are not judging "
