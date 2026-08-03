@@ -109,5 +109,18 @@ class SegmentClassifier:
             "ara": "ar",
             "korean": "ko",
             "kor": "ko",
+            "chinese": "zh",
+            "zho": "zh",
+            "chi": "zh",
+            # Simplified is what "zh" means here, so the common Simplified
+            # locale tags normalize onto it. zh-Hant is intentionally absent:
+            # silently folding Traditional into Simplified would produce
+            # confidently wrong output rather than an error.
+            "zh-cn": "zh",
+            "zh-hans": "zh",
+            "zh-sg": "zh",
+            "romanian": "ro",
+            "ron": "ro",
+            "rum": "ro",
         }
         return aliases.get(code, code)

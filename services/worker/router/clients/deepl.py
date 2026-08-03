@@ -22,14 +22,21 @@ DEEPL_SOURCE_LANGUAGE_MAP = {
     "sv": "SV",
     "ar": "AR",
     "ko": "KO",
+    "zh": "ZH",
+    "ro": "RO",
 }
 
+# Chinese target is ZH-HANS, not the bare ZH the source map uses. DeepL accepts
+# both, but bare ZH is its legacy alias for Simplified; naming the script
+# explicitly is what keeps this honest if ZH-HANT is ever added alongside.
 DEEPL_TARGET_LANGUAGE_MAP = {
     "el": "EL",
     "en": "EN-US",
     "sv": "SV",
     "ar": "AR",
     "ko": "KO",
+    "zh": "ZH-HANS",
+    "ro": "RO",
 }
 
 

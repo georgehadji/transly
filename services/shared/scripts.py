@@ -29,6 +29,14 @@ _HANGUL_RANGES = (
     ("\u1100", "\u11FF"),  # Hangul jamo
     ("\u3130", "\u318F"),  # Hangul compatibility jamo
 )
+# Han ideographs. Deliberately excludes the CJK punctuation block (U+3000-303F):
+# those are marks, not letters, and counting them would let a Greek sentence
+# ending in a full-width period read as partly Chinese.
+_HAN_RANGES = (
+    ("\u3400", "\u4DBF"),  # CJK unified ideographs extension A
+    ("\u4E00", "\u9FFF"),  # CJK unified ideographs
+    ("\uF900", "\uFAFF"),  # CJK compatibility ideographs
+)
 
 LATIN_SCRIPT_LANGUAGE = "en"
 
@@ -60,6 +68,9 @@ def script_matches_language(text: str, language: str) -> bool:
     if lang == "ko":
         return any(_in_ranges(char, _HANGUL_RANGES) for char in stripped)
 
+    if lang == "zh":
+        return any(_in_ranges(char, _HAN_RANGES) for char in stripped)
+
     # Latin-script languages (en, sv, and anything unlisted): require at least
     # one letter-like character.
     return any(unicodedata.category(char).startswith("L") for char in stripped)
@@ -79,6 +90,11 @@ def script_letter_counts(text: str) -> Counter[str]:
             counts["el"] += 1
         elif _in_ranges(char, _HANGUL_RANGES):
             counts["ko"] += 1
+        elif _in_ranges(char, _HAN_RANGES):
+            # Hangul is tested first on purpose. Korean mixes in Hanja, which
+            # are Han characters, so a ko segment can legitimately contribute a
+            # few "zh" counts; the Hangul majority still wins the dominant vote.
+            counts["zh"] += 1
         elif unicodedata.category(char).startswith("L"):
             counts[LATIN_SCRIPT_LANGUAGE] += 1
     return counts

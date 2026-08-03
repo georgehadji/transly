@@ -1,6 +1,17 @@
 import { z } from "zod";
 
-export const SUPPORTED_LANGUAGES = ["el", "en", "sv", "ar", "ko"] as const;
+// Keep in step with SUPPORTED_LANGUAGES in services/shared/constants.py.
+// "zh" is Simplified Chinese; Traditional would be a separate code, never a
+// display toggle on this one.
+export const SUPPORTED_LANGUAGES = [
+  "el",
+  "en",
+  "sv",
+  "ar",
+  "ko",
+  "zh",
+  "ro",
+] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -10,6 +21,8 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   sv: "Swedish (Svenska)",
   ar: "Arabic (العربية)",
   ko: "Korean (한국어)",
+  zh: "Simplified Chinese (简体中文)",
+  ro: "Romanian (Română)",
 };
 
 export const RTL_LANGUAGES: readonly string[] = ["ar"];

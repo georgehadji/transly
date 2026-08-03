@@ -37,6 +37,20 @@ _JUDGE_SYSTEM = (
 )
 
 
+def _split_pair(pair: str) -> tuple[str, str]:
+    """Parse a dataset name like "el_zh" into (source, target).
+
+    This used to be inferred with `"el" if pair.startswith("el") else "ar"`,
+    which silently mislabels every pair outside the two it was written for -
+    "el_zh" would have been translated as Greek->English. Parsing the name is
+    what lets a new language pair be evaluated without editing this file.
+    """
+    parts = pair.split("_")
+    if len(parts) != 2 or not all(parts):
+        raise SystemExit(f"--pair must look like 'el_zh', got {pair!r}")
+    return parts[0], parts[1]
+
+
 def _load_pairs(pair: str, limit: int | None) -> list[dict]:
     path = DATASETS / f"{pair}_quality.jsonl"
     pairs = []
@@ -93,6 +107,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
+    source_lang, target_lang = _split_pair(args.pair)
     pairs = _load_pairs(args.pair, args.top)
     if not pairs:
         raise SystemExit(f"No cases in {args.pair}_quality.jsonl")
@@ -109,8 +124,8 @@ def main() -> None:
         for model in args.models:
             system, user = build_translation_prompt(
                 source,
-                "el" if args.pair.startswith("el") else "ar",
-                "en" if args.pair.endswith("en") else "el",
+                source_lang,
+                target_lang,
                 context={"genre": "general", "tone": "neutral"},
             )
             response = client.translate(
@@ -123,7 +138,7 @@ def main() -> None:
         order = list(range(len(candidates)))
         rng.shuffle(order)
         shuffled = [candidates[i] for i in order]
-        scored = _score_batch(client, args.judge, source, "en", shuffled)
+        scored = _score_batch(client, args.judge, source, target_lang, shuffled)
         for original_idx, (adequacy, fluency) in zip(order, scored):
             scores[args.models[original_idx]].append((adequacy, fluency))
 

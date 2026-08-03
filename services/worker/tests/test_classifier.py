@@ -166,3 +166,54 @@ def test_korean_script_matches_hangul_only(classifier):
     assert classifier._script_matches_language("This is English.", "ko") is False
     # A lone Latin letter inside Korean text still matches (mixed content).
     assert classifier._script_matches_language("한국어 O", "ko") is True
+
+
+def test_classify_simple_chinese_uses_deepl(classifier):
+    """DeepL lists ZH as a source language, so a simple Chinese segment must
+    not burn an LLM call."""
+    strategy = classifier.classify(
+        "这是一个简单的句子。",
+        source_lang="zh",
+        target_lang="el",
+    )
+    assert strategy.provider == "deepl"
+
+
+def test_classify_simple_romanian_uses_deepl(classifier):
+    strategy = classifier.classify(
+        "Aceasta este o propoziție simplă.",
+        source_lang="ro",
+        target_lang="el",
+    )
+    assert strategy.provider == "deepl"
+
+
+def test_greek_text_tagged_chinese_skips_deepl(classifier):
+    """The script check is what stops a mislabelled segment reaching DeepL as
+    Chinese; Greek carries no Han characters."""
+    strategy = classifier.classify(
+        "Αυτή είναι μια απλή πρόταση.",
+        source_lang="zh",
+        target_lang="el",
+    )
+    assert strategy.provider == "openrouter"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Chinese", "zh"),
+        ("zh-CN", "zh"),
+        ("zh-Hans", "zh"),
+        ("Romanian", "ro"),
+        ("ron", "ro"),
+    ],
+)
+def test_normalize_language_code_handles_new_languages(raw, expected):
+    assert SegmentClassifier.normalize_language_code(raw) == expected
+
+
+def test_traditional_chinese_is_not_folded_into_simplified():
+    """zh means Simplified. Mapping zh-Hant onto it would emit Simplified for a
+    project that asked for Traditional, which is worse than an unknown code."""
+    assert SegmentClassifier.normalize_language_code("zh-Hant") != "zh"

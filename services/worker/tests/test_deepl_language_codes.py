@@ -20,6 +20,10 @@ from services.worker.router.clients.deepl import (
         ("en", "EN"),
         ("sv", "SV"),
         ("ar", "AR"),
+        ("ko", "KO"),
+        # Bare ZH as source; DeepL rejects ZH-HANS in source_lang.
+        ("zh", "ZH"),
+        ("ro", "RO"),
     ],
 )
 def test_source_lang_uses_generic_codes(code, expected):
@@ -33,6 +37,11 @@ def test_source_lang_uses_generic_codes(code, expected):
         ("en", "EN-US"),
         ("sv", "SV"),
         ("ar", "AR"),
+        ("ko", "KO"),
+        # Simplified is named explicitly as target; bare ZH is DeepL's legacy
+        # alias for it, and relying on that alias hides the Hans/Hant choice.
+        ("zh", "ZH-HANS"),
+        ("ro", "RO"),
     ],
 )
 def test_target_lang_uses_regional_variant_for_english(code, expected):

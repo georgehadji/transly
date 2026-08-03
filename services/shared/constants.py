@@ -16,20 +16,28 @@ MAX_TRANSLATION_WORKERS = 12
 # - the few-shot example carries the difficulty. Start at 0.10, tune per pair.
 TM_ROUTE_DOWN_THRESHOLD = 0.10
 
-SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko"}
+SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro"}
 
-# Languages DeepL can translate between in Transly.
-DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko"}
+# Languages DeepL can translate between in Transly. Verified against DeepL's
+# /languages endpoint rather than assumed: it accepts ZH, KO and RO as source,
+# and ZH / ZH-HANS / ZH-HANT / KO / RO as target.
+DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro"}
 
 # Languages written right-to-left in the editor UI.
 RTL_LANGUAGES: set[str] = {"ar"}
 
+# "zh" means Simplified Chinese throughout Transly. DeepL distinguishes
+# ZH-HANS from ZH-HANT and the two are not interchangeable in output, so if
+# Traditional is ever needed it must be a separate code ("zh-Hant"), never a
+# per-project toggle on this one.
 LANGUAGE_NAMES: dict[str, str] = {
     "el": "Greek",
     "en": "English",
     "sv": "Swedish",
     "ar": "Arabic",
     "ko": "Korean",
+    "zh": "Chinese (Simplified)",
+    "ro": "Romanian",
 }
 
 # ISO-639-1 code → human-readable locale label for prompts / UI.
@@ -39,4 +47,6 @@ LANGUAGE_LABELS: dict[str, str] = {
     "sv": "Swedish (Svenska)",
     "ar": "Arabic (العربية)",
     "ko": "Korean (한국어)",
+    "zh": "Simplified Chinese (简体中文)",
+    "ro": "Romanian (Română)",
 }

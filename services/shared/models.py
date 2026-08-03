@@ -59,6 +59,23 @@ DEFAULT_TIER = ModelTier(
     strong=TRANSLATION_MODEL_STRONG,
 )
 
+# el->zh and ro->el were measured with run_quality on 14 segments each (10 short
+# corpus lines plus 4 hard polytonic/theological passages) and deliberately got
+# NO entry here. Mean of adequacy and fluency, blind-judged:
+#
+#   el->zh   gpt-5.6-terra 4.86 | qwen3.7-plus 4.75 | deepseek-v4-pro 4.72
+#            glm-5.2 4.68 | qwen3.7-max 4.64
+#   ro->el   qwen3.7-max 4.97 | claude-sonnet-5 4.93 | gpt-5.6-terra 4.93
+#            qwen3.7-plus 4.90 | glm-5.2 4.75
+#
+# The spread is ~0.2 on a 5-point scale over 14 cases, which is inside the
+# noise; DEFAULT_TIER already holds the top scorer in each pair (gpt-5.6-terra
+# strong, qwen3.7-plus cheap). Pinning a route on that difference would encode
+# noise as a decision. The one signal that did repeat is negative: z-ai/glm-5.2
+# placed last in both pairs, so it is not a candidate for either.
+#
+# Both pairs are DeepL-supported, so simple segments never reach these models
+# at all - the tier only decides what happens to complex ones.
 MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
     ("ko", "en"): ModelTier(
         cheap="deepseek/deepseek-v4-flash-0731",
