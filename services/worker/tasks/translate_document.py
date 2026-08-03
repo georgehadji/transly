@@ -7,6 +7,7 @@ from uuid import UUID
 from services.api.database import SyncSessionLocal
 from services.api.models import Chapter, Document, GlossaryEntry, Project, Segment
 from services.api.progress import publish_progress
+from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.worker.agents.pipeline import QAPipeline
 from services.worker.celery_app import app as celery_app
 from services.worker.router.classifier import SegmentClassifier
@@ -14,8 +15,6 @@ from services.worker.router.gateway import TranslationGateway
 from services.worker.translation_memory import TranslationMemory
 
 logger = logging.getLogger(__name__)
-
-MAX_TRANSLATION_WORKERS = 3
 
 
 @celery_app.task(bind=True, max_retries=3)
