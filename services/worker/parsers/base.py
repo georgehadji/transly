@@ -9,7 +9,12 @@ from typing import Any
 from services.shared.scripts import script_matches_language
 
 # A paragraph ending in any of these is a finished thought, not a wrapped line.
-_SENTENCE_ENDINGS = ".!?;:·…"
+#
+# The CJK and Arabic terminals are not decoration. Chinese ends sentences with
+# the ideographic full stop, never an ASCII period, so without them every
+# Chinese line reads as unfinished and unwrap_hard_breaks welds genuinely
+# separate sentences into one. Arabic uses ؟ and ؛ the same way.
+_SENTENCE_ENDINGS = ".!?;:·…" + "。！？；：" + "۔؟؛"
 # Closing punctuation that may trail the sentence ending.
 _TRAILING = "\"'»”’)]}"
 

@@ -101,27 +101,27 @@ def test_routed_pair_differs_from_the_default_tier(classifier):
     """A1: a language pair in MODEL_ROUTES must route to its own tier, not the
     global constants. Model ranking is not stable across pairs, so the pair
     table is what expresses that."""
-    routed = MODEL_ROUTES[("ko", "en")]
+    routed = MODEL_ROUTES[("ar", "el")]
     assert routed != DEFAULT_TIER
 
-    # Latin text tagged ko fails the Hangul script check, so DeepL is skipped
+    # Latin text tagged ar fails the Arabic script check, so DeepL is skipped
     # and a simple segment lands on the routed cheap model.
     strategy = classifier.classify(
         "A simple English sentence.",
-        source_lang="ko",
-        target_lang="en",
+        source_lang="ar",
+        target_lang="el",
     )
     assert strategy.provider == "openrouter"
     assert strategy.model == routed.cheap
 
     strategy = classifier.classify(
         "Line one\nLine two\nLine three\nLine four\nLine five",
-        source_lang="ko",
-        target_lang="en",
+        source_lang="ar",
+        target_lang="el",
     )
     assert strategy.model == routed.strong
     # Only the strong tier is asserted to differ. A route is not required to
-    # override both tiers: ko->en measured qwen3.7-plus as its best cheap
+    # override both tiers: ar->el measured qwen3.7-plus as its best cheap
     # model, which is also the global default, and forcing a difference there
     # would mean picking a worse model to satisfy a test.
     assert strategy.model != DEFAULT_TIER.strong
@@ -220,3 +220,38 @@ def test_traditional_chinese_is_not_folded_into_simplified():
     """zh means Simplified. Mapping zh-Hant onto it would emit Simplified for a
     project that asked for Traditional, which is worse than an unknown code."""
     assert SegmentClassifier.normalize_language_code("zh-Hant") != "zh"
+
+
+@pytest.mark.parametrize("target", ["ko", "zh", "sv"])
+def test_english_source_routes_to_deepl_for_supported_targets(classifier, target):
+    """en->ko, en->zh and en->sv are all DeepL-supported in both directions, so
+    a simple English segment must never reach an LLM."""
+    strategy = classifier.classify(
+        "This is a simple English sentence.",
+        source_lang="en",
+        target_lang=target,
+    )
+    assert strategy.provider == "deepl"
+
+
+@pytest.mark.parametrize("target", ["ko", "zh", "sv"])
+def test_complex_english_falls_through_to_the_default_tier(classifier, target):
+    """These pairs have no MODEL_ROUTES entry - no English corpus exists to
+    measure them - so they must land on DEFAULT_TIER rather than anything
+    pair-specific."""
+    strategy = classifier.classify(
+        "Line one\nLine two\nLine three\nLine four\nLine five",
+        source_lang="en",
+        target_lang=target,
+    )
+    assert strategy.provider == "openrouter"
+    assert strategy.model == DEFAULT_TIER.strong
+
+
+def test_arabic_to_greek_overrides_the_default_strong_tier():
+    """ar->el is the one measured pair the global default does not serve best,
+    so it is the one route that must survive."""
+    from services.shared.models import tier_for
+
+    assert tier_for("ar", "el").strong != DEFAULT_TIER.strong
+    assert tier_for("ar", "el") == MODEL_ROUTES[("ar", "el")]

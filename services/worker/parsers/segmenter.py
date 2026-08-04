@@ -8,7 +8,14 @@ class Segmenter:
 
     # Greek sentence endings: . ; ! ? followed by space or end
     # Keep abbreviations simple for MVP
-    SENTENCE_ENDINGS = re.compile(r"(?<=[.!?;])(?:\s+|$)")
+    #
+    # CJK terminals need their own alternative rather than joining the class
+    # above. Chinese does not put a space after 。 so the `\s+|$` requirement
+    # never fires, and a whole Chinese paragraph came back as one segment -
+    # 291 paragraphs produced 264 segments, essentially no splitting at all.
+    # Splitting on the zero-width position straight after the terminal is what
+    # gives Chinese the same sentence granularity every other language gets.
+    SENTENCE_ENDINGS = re.compile(r"(?<=[.!?;])(?:\s+|$)|(?<=[。！？；])\s*")
 
     def split(self, text: str) -> list[str]:
         """Split text into sentences, preserving whitespace trimming."""

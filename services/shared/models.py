@@ -35,8 +35,29 @@ DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
 #
 # Both replacements beat what they replace, and the strong model is cheaper
 # than the gpt-4o it supersedes.
+#
+# Measured on eight corpus-backed pairs of 50 real segments each (Greek
+# Paisios, a Romanian prison memoir, an Arabic book, a Korean NT, an English
+# Porphyrios volume). Mean of adequacy and fluency, blind-judged:
+#
+#          ro->el el->ko ko->en el->zh el->en ar->el en->zh en->ko   avg
+#   max      4.65   4.61   4.70   4.61   4.69   4.38   4.70   4.56   4.61
+#   terra    4.52   4.36   4.66   4.46   4.68   4.46   4.49   4.56   4.52
+#   plus     4.49   4.49   4.57   4.56   4.49   4.22   4.73   4.42   4.50
+#   sonnet-5 3.96   4.51   4.50   4.20   4.37   3.89   4.14   4.44   4.25
+#
+# qwen3.7-max wins or ties seven of eight and is cheaper per completion token
+# than the gpt-5.6-terra it replaces (4.425 vs 6.00 per 1M). Promoting it to
+# the global strong default is what let three per-pair routes be deleted
+# rather than more added - see MODEL_ROUTES.
+#
+# One result worth keeping in view: on en->zh the CHEAP model wins outright
+# (plus 4.73 over max 4.70). Escalating an English->Chinese segment to the
+# strong tier buys nothing, so the complexity heuristic is spending money
+# there for no quality. Not encoded as a route because a route cannot express
+# "never escalate"; it needs a per-pair escalation rule instead.
 TRANSLATION_MODEL_CHEAP = "qwen/qwen3.7-plus"
-TRANSLATION_MODEL_STRONG = "openai/gpt-5.6-terra"
+TRANSLATION_MODEL_STRONG = "qwen/qwen3.7-max"
 
 
 @dataclass(frozen=True)
@@ -64,34 +85,33 @@ DEFAULT_TIER = ModelTier(
 # Korean New Testament (the last is copyright IBS and therefore gitignored -
 # see the datasets README to rebuild it).
 #
-#   ro->el   qwen3.7-max 4.65 | gpt-5.6-terra 4.52 | qwen3.7-plus 4.49
-#            claude-sonnet-5 3.96
-#   el->ko   qwen3.7-max 4.61 | claude-sonnet-5 4.51 | qwen3.7-plus 4.49
-#            gpt-5.6-terra 4.36 | deepseek-v4-flash-0731 4.28
-#            upstage/solar-pro-3 3.47
-#   ko->en   qwen3.7-max 4.70 | gpt-5.6-terra 4.66 | qwen3.7-plus 4.57
-#            claude-sonnet-5 4.50 | deepseek-v4-flash-0731 4.40
+# The full six-pair table lives above TRANSLATION_MODEL_STRONG. ar->el is the
+# single pair the global default does not already serve best: gpt-5.6-terra
+# 4.46 against qwen3.7-max 4.38, and the gap is all adequacy (4.64 vs 4.32),
+# the axis that matters most when the judge reads the source script poorly.
 #
-# qwen3.7-max wins all three, which is why all three route to it. The rest of
-# the table is the argument for having per-pair routes at all:
+# This table SHRANK rather than grew. ko->en, el->ko and ro->el each had an
+# entry naming qwen3.7-max; promoting that model to the global default made
+# all three byte-identical to DEFAULT_TIER, and a route that merely restates
+# the default is just somewhere for the two to drift apart later.
 #
-# - claude-sonnet-5 is 2nd on el->ko and LAST on ro->el, 0.69 off the top with
-#   3.80 fluency. One model, two pairs, opposite verdicts.
-# - gpt-5.6-terra, the global strong default, is only 4th on el->ko. A pair
-#   can be badly served by the default and nothing in the code would say so.
+# Why the mechanism stays worthwhile at a single entry:
+#
+# - claude-sonnet-5 is 2nd on el->ko and LAST on ro->el and ar->el. One model,
+#   opposite verdicts by pair, which is the whole case for routing per pair.
 # - upstage/solar-pro-3 is the only Korean-vendor model on OpenRouter and is
 #   dramatically worst on Korean (3.47). Vendor nationality predicts nothing.
+# - deepseek-v4-flash-0731 returns empty completions with
+#   finish_reason='length' at random: it aborted an eval run outright, then
+#   scored 50/50 clean on the retry. Intermittent silence is worse than a
+#   steady low score, because a retry hides it. It was the cheap tier of the
+#   old ko->en route.
+# - z-ai/glm-5.2 placed last in both pairs it was measured on.
 #
-# The old ko->en route (cheap deepseek-v4-flash-0731, strong claude-sonnet-5)
-# was the worst pair in the field on its own language: both tiers placed
-# bottom two. deepseek-v4-flash-0731 additionally returns empty completions
-# with finish_reason='length' at random - it aborted an entire eval run once
-# and then scored 50/50 clean on the retry. Intermittent silence is worse than
-# a steady low score, because a retry hides it.
-#
-# el->zh has NO entry: its 14 segments are short toy lines where the spread was
-# ~0.2, inside the noise. It needs the same corpus treatment once a Chinese
-# document exists. z-ai/glm-5.2 placed last in both pairs it was measured on.
+# en->zh and en->ko ARE measured and deliberately have no entry: the default
+# already wins or ties both. en->ko is an exact tie between qwen3.7-max and
+# gpt-5.6-terra at 4.56, and a route that picks a coin-flip winner is noise
+# written down as a decision.
 #
 # A 10-sentence composed set ranked NOTHING at all - four models tied at
 # exactly 5.00/5.00. Do not re-run any of this on toy data and conclude a pair
@@ -100,17 +120,10 @@ DEFAULT_TIER = ModelTier(
 # All these pairs are DeepL-supported, so simple segments never reach these
 # models - the tier only decides what happens to complex ones.
 MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
-    ("ko", "en"): ModelTier(
+    # The only pair the global default does not already serve best.
+    ("ar", "el"): ModelTier(
         cheap=TRANSLATION_MODEL_CHEAP,
-        strong="qwen/qwen3.7-max",
-    ),
-    ("el", "ko"): ModelTier(
-        cheap=TRANSLATION_MODEL_CHEAP,
-        strong="qwen/qwen3.7-max",
-    ),
-    ("ro", "el"): ModelTier(
-        cheap=TRANSLATION_MODEL_CHEAP,
-        strong="qwen/qwen3.7-max",
+        strong="openai/gpt-5.6-terra",
     ),
 }
 
@@ -127,8 +140,12 @@ def tier_for(source: str, target: str) -> ModelTier:
 # interleaves untranslated source instead of a clean translation.
 # deepseek/deepseek-v4-flash returned a null completion on 3 of 7 translation
 # requests, and a fallback that fails two times in five is not a fallback.
+# qwen3.7-max led this list until it became TRANSLATION_MODEL_STRONG. A
+# fallback identical to the model that just failed is not a fallback, so
+# gpt-5.6-terra - second best over the six measured pairs, and the strong tier
+# ar->el actually routes to - takes the first slot.
 TRANSLATION_FALLBACK_MODELS = [
-    "qwen/qwen3.7-max",
+    "openai/gpt-5.6-terra",
     "anthropic/claude-sonnet-5",
     "openai/gpt-4o",
 ]

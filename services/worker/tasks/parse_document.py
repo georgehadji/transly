@@ -74,6 +74,27 @@ def parse_document(self, document_id: str) -> dict:
                         segment_idx += 1
                         total_segments += 1
 
+            # A scanned PDF parses without error and yields nothing: every page
+            # is an image, so the document would go "ready" with zero segments
+            # and the upload would look successful. Fail it with a message that
+            # names the actual cause. Returning rather than raising is
+            # deliberate - the except path retries, and no number of retries
+            # will put a text layer into a scan.
+            if total_segments == 0:
+                message = (
+                    "No text could be extracted from this document. If it is a "
+                    "scanned PDF, its pages are images and need OCR before "
+                    "Transly can read them."
+                )
+                document.status = "failed"
+                session.commit()
+                publish_progress(document_id, {"type": "error", "message": message})
+                return {
+                    "document_id": document_id,
+                    "status": "failed",
+                    "error": message,
+                }
+
             document.status = "ready"
             session.commit()
 
