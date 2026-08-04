@@ -25,6 +25,7 @@ DEEPL_SOURCE_LANGUAGE_MAP = {
     "zh": "ZH",
     "ro": "RO",
     "fr": "FR",
+    "mi": "MI",
 }
 
 # Chinese target is ZH-HANS, not the bare ZH the source map uses. DeepL accepts
@@ -42,6 +43,10 @@ DEEPL_TARGET_LANGUAGE_MAP = {
     # unlike English where bare EN is rejected as a target. FR-CA is a
     # genuinely different variant and would need its own language code.
     "fr": "FR",
+    # DeepL lists MI in both directions, but the live call could not be
+    # verified: the account returned 456 (quota exceeded) on every request
+    # while this was measured. Treat DeepL Maori as declared-but-unproven.
+    "mi": "MI",
 }
 
 

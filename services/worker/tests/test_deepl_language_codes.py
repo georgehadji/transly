@@ -71,3 +71,11 @@ def test_french_uses_the_generic_code_in_both_directions():
     is rejected. FR-CA is a separate variant, not a display detail."""
     assert to_deepl_source_lang("fr") == "FR"
     assert to_deepl_target_lang("fr") == "FR"
+
+
+def test_maori_uses_the_generic_code_in_both_directions():
+    """DeepL lists MI as source and target. The live call could not be
+    confirmed - the account was over quota (HTTP 456) when this was written -
+    so this guards the mapping, not DeepL's behaviour."""
+    assert to_deepl_source_lang("mi") == "MI"
+    assert to_deepl_target_lang("mi") == "MI"

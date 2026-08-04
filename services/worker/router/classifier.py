@@ -126,6 +126,12 @@ class SegmentClassifier:
             "fra": "fr",
             "fre": "fr",
             "fr-fr": "fr",
+            "maori": "mi",
+            "māori": "mi",
+            "mri": "mi",
+            "mao": "mi",
+            "te reo": "mi",
+            "te reo maori": "mi",
             # fr-CA is deliberately absent: Canadian French is a distinct
             # DeepL target and folding it onto fr would silently ship
             # Metropolitan French to a project that asked for Quebec.

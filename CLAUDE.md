@@ -33,7 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Architecture Overview
 
-Transly is a book/document translation platform (currently `el`, `en`, `sv`, `ar`, `ko`, `zh`, `ro`, `fr`; `zh` means Simplified Chinese) with a Next.js web app, a Tauri desktop shell, a FastAPI backend, and Celery workers. It's a pnpm/Turbo monorepo:
+Transly is a book/document translation platform (currently `el`, `en`, `sv`, `ar`, `ko`, `zh`, `ro`, `fr`, `mi`; `zh` means Simplified Chinese) with a Next.js web app, a Tauri desktop shell, a FastAPI backend, and Celery workers. It's a pnpm/Turbo monorepo:
 
 ```
 apps/web        Next.js 14 App Router frontend

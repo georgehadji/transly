@@ -300,3 +300,47 @@ def test_newly_requested_pairs_are_routable(classifier, source, target):
     )
     assert strategy.provider == "openrouter"
     assert strategy.model
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("Maori", "mi"), ("Māori", "mi"), ("mri", "mi"), ("te reo maori", "mi")],
+)
+def test_normalize_language_code_handles_maori(raw, expected):
+    assert SegmentClassifier.normalize_language_code(raw) == expected
+
+
+def test_maori_is_latin_script_so_it_passes_the_script_check(classifier):
+    """Maori is Latin with macrons, so it needs no new script rule - but the
+    macrons must not trip the letter check."""
+    assert classifier._script_matches_language("Ko te reo Māori te reo rangatira.", "mi")
+    assert classifier._script_matches_language("He aha te mea nui o te ao?", "mi")
+
+
+@pytest.mark.parametrize("source", ["el", "en"])
+def test_maori_target_pairs_are_routable(classifier, source):
+    from services.shared.constants import SUPPORTED_LANGUAGES
+    from services.shared.models import tier_for
+
+    assert "mi" in SUPPORTED_LANGUAGES
+    strategy = classifier.classify(
+        "Line one\nLine two\nLine three\nLine four\nLine five",
+        source_lang=source,
+        target_lang="mi",
+    )
+    assert strategy.provider == "openrouter"
+    # el->mi is measured and routed; en->mi is not (the run died on OpenRouter
+    # 402) and falls through to the default. tier_for expresses both without
+    # this test having to encode which is which.
+    assert strategy.model == tier_for(source, "mi").strong
+
+
+def test_maori_overrides_the_cheap_tier_too(classifier):
+    """el->mi is the only pair where the cheap default is bad in absolute
+    terms (3.84), so even a simple segment must not get it."""
+    strategy = classifier.classify(
+        "Mia apli protasi sta ellinika.",
+        source_lang="el",
+        target_lang="mi",
+    )
+    assert strategy.model != DEFAULT_TIER.cheap

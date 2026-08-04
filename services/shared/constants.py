@@ -16,12 +16,12 @@ MAX_TRANSLATION_WORKERS = 12
 # - the few-shot example carries the difficulty. Start at 0.10, tune per pair.
 TM_ROUTE_DOWN_THRESHOLD = 0.10
 
-SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr"}
+SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi"}
 
 # Languages DeepL can translate between in Transly. Verified against DeepL's
 # /languages endpoint rather than assumed: it accepts ZH, KO, RO and FR as
 # source, and ZH / ZH-HANS / ZH-HANT / KO / RO / FR / FR-CA / FR-FR as target.
-DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr"}
+DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi"}
 
 # Languages written right-to-left in the editor UI.
 RTL_LANGUAGES: set[str] = {"ar"}
@@ -39,6 +39,7 @@ LANGUAGE_NAMES: dict[str, str] = {
     "zh": "Chinese (Simplified)",
     "ro": "Romanian",
     "fr": "French",
+    "mi": "Māori",
 }
 
 # ISO-639-1 code → human-readable locale label for prompts / UI.
@@ -51,4 +52,5 @@ LANGUAGE_LABELS: dict[str, str] = {
     "zh": "Simplified Chinese (简体中文)",
     "ro": "Romanian (Română)",
     "fr": "French (Français)",
+    "mi": "Māori (Te Reo Māori)",
 }
