@@ -72,3 +72,9 @@ target/
 .next/
 out/
 .turbo/
+
+# Eval datasets built from copyrighted sources. ko_en is extracted from a
+# Korean New Testament that carries "Copyright (c) 1985, 2003 International
+# Bible Society. All rights reserved.", so the segments cannot be
+# redistributed here. Rebuild it locally to reproduce the ko->en numbers.
+services/worker/evals/datasets/ko_en_quality.jsonl

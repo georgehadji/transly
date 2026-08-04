@@ -367,3 +367,20 @@ def test_normalize_romanian_diacritics_rewrites_cedilla_to_comma_below():
 def test_normalize_romanian_diacritics_leaves_correct_text_untouched():
     correct = "și țara ăâî"
     assert normalize_romanian_diacritics(correct) == correct
+
+
+def test_unwrap_hard_breaks_rejoins_caseless_scripts():
+    """Hangul, Han, Arabic and Hebrew letters are all category Lo, so a test
+    for lowercase alone makes this a no-op for exactly the languages whose
+    PDFs need it most. The Korean book yielded 13 usable segments out of 120
+    pages before caseless letters were allowed to open a continuation."""
+    korean = "예수께서 그들에게 이르시되\n내가 진실로 너희에게 말하노라"
+    assert unwrap_hard_breaks(korean) == (
+        "예수께서 그들에게 이르시되 내가 진실로 너희에게 말하노라"
+    )
+
+
+def test_unwrap_hard_breaks_still_respects_terminal_punctuation_when_caseless():
+    """Allowing caseless letters must not make the join unconditional."""
+    korean = "예수께서 그들에게 이르시되.\n내가 진실로 너희에게 말하노라"
+    assert unwrap_hard_breaks(korean) == korean

@@ -59,38 +59,54 @@ DEFAULT_TIER = ModelTier(
     strong=TRANSLATION_MODEL_STRONG,
 )
 
-# ro->el, blind-judged over 50 real segments from a Romanian prison memoir
-# (services/worker/evals/datasets/ro_el_quality.jsonl). Mean of adequacy and
-# fluency:
+# Blind-judged over 50 real corpus segments per pair, mean of adequacy and
+# fluency. Sources: a Romanian prison memoir, the Greek Paisios volume, and a
+# Korean New Testament (the last is copyright IBS and therefore gitignored -
+# see the datasets README to rebuild it).
 #
-#   qwen3.7-max 4.65 | gpt-5.6-terra 4.52 | qwen3.7-plus 4.49
-#   claude-sonnet-5 3.96
+#   ro->el   qwen3.7-max 4.65 | gpt-5.6-terra 4.52 | qwen3.7-plus 4.49
+#            claude-sonnet-5 3.96
+#   el->ko   qwen3.7-max 4.61 | claude-sonnet-5 4.51 | qwen3.7-plus 4.49
+#            gpt-5.6-terra 4.36 | deepseek-v4-flash-0731 4.28
+#            upstage/solar-pro-3 3.47
+#   ko->en   qwen3.7-max 4.70 | gpt-5.6-terra 4.66 | qwen3.7-plus 4.57
+#            claude-sonnet-5 4.50 | deepseek-v4-flash-0731 4.40
 #
-# Two things here are worth more than the ranking. claude-sonnet-5 is 0.69
-# below the top and drops to 3.80 on fluency alone - it is a bad fit for this
-# pair, not merely a weaker one. And the cheap default (4.49) is level with the
-# strong default (4.52), so escalating a hard Romanian segment to the current
-# strong tier buys nothing; switching the strong tier to qwen3.7-max does.
+# qwen3.7-max wins all three, which is why all three route to it. The rest of
+# the table is the argument for having per-pair routes at all:
 #
-# The margin over gpt-5.6-terra is 0.13, which is modest, but it holds on both
-# axes independently and qwen3.7-max is cheaper per completion token, so the
-# route costs nothing to take.
+# - claude-sonnet-5 is 2nd on el->ko and LAST on ro->el, 0.69 off the top with
+#   3.80 fluency. One model, two pairs, opposite verdicts.
+# - gpt-5.6-terra, the global strong default, is only 4th on el->ko. A pair
+#   can be badly served by the default and nothing in the code would say so.
+# - upstage/solar-pro-3 is the only Korean-vendor model on OpenRouter and is
+#   dramatically worst on Korean (3.47). Vendor nationality predicts nothing.
 #
-# An earlier attempt on 10 composed sentences ranked NOTHING: four models tied
-# at exactly 5.00/5.00. Short clean prose is unable to separate models at this
-# level. Do not re-run this on toy data and conclude the pair is settled.
+# The old ko->en route (cheap deepseek-v4-flash-0731, strong claude-sonnet-5)
+# was the worst pair in the field on its own language: both tiers placed
+# bottom two. deepseek-v4-flash-0731 additionally returns empty completions
+# with finish_reason='length' at random - it aborted an entire eval run once
+# and then scored 50/50 clean on the retry. Intermittent silence is worse than
+# a steady low score, because a retry hides it.
 #
-# el->zh got no entry: on 14 segments the spread was ~0.2, inside the noise,
-# and DEFAULT_TIER already holds the top scorer (gpt-5.6-terra 4.86, then
-# qwen3.7-plus 4.75). It needs the same corpus treatment once a Chinese
-# document exists. z-ai/glm-5.2 placed last in both pairs measured so far.
+# el->zh has NO entry: its 14 segments are short toy lines where the spread was
+# ~0.2, inside the noise. It needs the same corpus treatment once a Chinese
+# document exists. z-ai/glm-5.2 placed last in both pairs it was measured on.
 #
-# Both pairs are DeepL-supported, so simple segments never reach these models
-# at all - the tier only decides what happens to complex ones.
+# A 10-sentence composed set ranked NOTHING at all - four models tied at
+# exactly 5.00/5.00. Do not re-run any of this on toy data and conclude a pair
+# is settled.
+#
+# All these pairs are DeepL-supported, so simple segments never reach these
+# models - the tier only decides what happens to complex ones.
 MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
     ("ko", "en"): ModelTier(
-        cheap="deepseek/deepseek-v4-flash-0731",
-        strong="anthropic/claude-sonnet-5",
+        cheap=TRANSLATION_MODEL_CHEAP,
+        strong="qwen/qwen3.7-max",
+    ),
+    ("el", "ko"): ModelTier(
+        cheap=TRANSLATION_MODEL_CHEAP,
+        strong="qwen/qwen3.7-max",
     ),
     ("ro", "el"): ModelTier(
         cheap=TRANSLATION_MODEL_CHEAP,

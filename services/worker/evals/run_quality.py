@@ -122,10 +122,19 @@ def main() -> None:
 
     client = OpenRouterClient()
 
-    def score_case(index: int, case: dict) -> list[tuple[str, tuple[float, float]]]:
-        """Translate one source with every candidate, then judge them blind."""
+    def score_case(index: int, case: dict) -> tuple[list, list[str]]:
+        """Translate one source with every candidate, then judge them blind.
+
+        Returns (scores, failed_models). A candidate that errors is reported
+        rather than raised: a model that cannot answer is itself a result, and
+        one unusable candidate must not discard the other models' work for
+        this case. deepseek-v4-flash-0731 is exactly this - it returns empty
+        completions with finish_reason='length' on real segments.
+        """
         source = case["source"]
-        candidates = []
+        candidates: list[str] = []
+        answered: list[str] = []
+        failed: list[str] = []
         for model in args.models:
             system, user = build_translation_prompt(
                 source,
@@ -133,12 +142,20 @@ def main() -> None:
                 target_lang,
                 context={"genre": "general", "tone": "neutral"},
             )
-            response = client.translate(
-                model=model,
-                system_prompt=system,
-                user_prompt=user,
-            )
+            try:
+                response = client.translate(
+                    model=model,
+                    system_prompt=system,
+                    user_prompt=user,
+                )
+            except Exception:
+                failed.append(model)
+                continue
             candidates.append(response.text)
+            answered.append(model)
+
+        if not candidates:
+            return [], failed
 
         # Seeded per case rather than from one shared generator: with cases in
         # flight concurrently, a shared rng would hand out shuffles in
@@ -148,10 +165,10 @@ def main() -> None:
         scored = _score_batch(
             client, args.judge, source, target_lang, [candidates[i] for i in order]
         )
-        return [
-            (args.models[original_idx], pair)
-            for original_idx, pair in zip(order, scored)
-        ]
+        return (
+            [(answered[original_idx], pair) for original_idx, pair in zip(order, scored)],
+            failed,
+        )
 
     # model -> list of (adequacy, fluency)
     scores: dict[str, list[tuple[float, float]]] = defaultdict(list)
@@ -160,26 +177,38 @@ def main() -> None:
     # corpus segments are long. Run sequentially, a 50-case 4-model run does
     # not finish inside a sensible timeout. Bounded the same way the worker
     # bounds translation, so an eval cannot exhaust the provider's rate limit.
+    failures: dict[str, int] = defaultdict(int)
     done = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {
             pool.submit(score_case, i, case): i for i, case in enumerate(pairs)
         }
         for future in as_completed(futures):
-            for model, pair in future.result():
+            case_scores, failed = future.result()
+            for model, pair in case_scores:
                 scores[model].append(pair)
+            for model in failed:
+                failures[model] += 1
             done += 1
             if done % 5 == 0 or done == len(pairs):
                 print(f"scored {done}/{len(pairs)}", flush=True)
 
-    print("\nmodel\tmean adequacy\tmean fluency\t#cases")
+    print("\nmodel\tmean adequacy\tmean fluency\t#cases\tfailed")
     for model in args.models:
         rows = scores.get(model, [])
+        failed = failures.get(model, 0)
         if not rows:
+            print(f"{model}\t-\t-\t0\t{failed}")
             continue
         mean_adeq = sum(r[0] for r in rows) / len(rows)
         mean_flu = sum(r[1] for r in rows) / len(rows)
-        print(f"{model}\t{mean_adeq:.2f}\t{mean_flu:.2f}\t{len(rows)}")
+        print(f"{model}\t{mean_adeq:.2f}\t{mean_flu:.2f}\t{len(rows)}\t{failed}")
+
+    # A model that silently drops requests is unusable regardless of how well
+    # its surviving answers score, so the failure column must never be read as
+    # an afterthought.
+    for model, count in sorted(failures.items()):
+        print(f"\n!! {model} failed {count}/{len(pairs)} requests", flush=True)
 
 
 if __name__ == "__main__":

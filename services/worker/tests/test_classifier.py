@@ -113,7 +113,6 @@ def test_routed_pair_differs_from_the_default_tier(classifier):
     )
     assert strategy.provider == "openrouter"
     assert strategy.model == routed.cheap
-    assert strategy.model != DEFAULT_TIER.cheap
 
     strategy = classifier.classify(
         "Line one\nLine two\nLine three\nLine four\nLine five",
@@ -121,6 +120,10 @@ def test_routed_pair_differs_from_the_default_tier(classifier):
         target_lang="en",
     )
     assert strategy.model == routed.strong
+    # Only the strong tier is asserted to differ. A route is not required to
+    # override both tiers: ko->en measured qwen3.7-plus as its best cheap
+    # model, which is also the global default, and forcing a difference there
+    # would mean picking a worse model to satisfy a test.
     assert strategy.model != DEFAULT_TIER.strong
 
 

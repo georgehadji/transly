@@ -138,7 +138,7 @@ def _is_wrapped_continuation(previous: Paragraph, nxt: Paragraph) -> bool:
     if prev_text[-1:].isdigit():
         return False
 
-    return unicodedata.category(next_text[0]) == "Ll"
+    return _opens_a_continuation(next_text[0])
 
 
 # Romanian is written with comma-below s and t (U+0219 / U+021B). Legacy
@@ -164,6 +164,22 @@ _ROMANIAN_CEDILLA_TO_COMMA = str.maketrans(
 def normalize_romanian_diacritics(text: str) -> str:
     """Rewrite Romanian cedilla letters to their correct comma-below forms."""
     return text.translate(_ROMANIAN_CEDILLA_TO_COMMA) if text else text
+
+
+def _opens_a_continuation(first_char: str) -> bool:
+    """Can `first_char` begin the tail of an interrupted sentence?
+
+    A lowercase letter is the reliable signal, but only cased scripts have
+    one. Hangul, Han, Arabic and Hebrew letters are all category Lo, so a
+    test for Ll alone silently makes every wrapped-line repair a no-op for
+    exactly the languages whose PDFs need it most - the Korean book yielded 13
+    usable segments out of 120 pages before this was allowed through.
+
+    Uppercase stays excluded: in a cased script a capital marks a new sentence
+    or a heading, which is the case the repair must not touch.
+    """
+    category = unicodedata.category(first_char)
+    return category == "Ll" or category == "Lo"
 
 
 def unwrap_hard_breaks(text: str) -> str:
@@ -199,7 +215,7 @@ def unwrap_hard_breaks(text: str) -> str:
             and "\t" not in nxt
             and previous.rstrip(_TRAILING)[-1:] not in _SENTENCE_ENDINGS
             and not previous[-1:].isdigit()
-            and unicodedata.category(nxt[0]) == "Ll"
+            and _opens_a_continuation(nxt[0])
         )
         if joinable:
             out[-1] = f"{previous} {nxt}"
