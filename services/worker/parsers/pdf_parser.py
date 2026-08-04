@@ -13,6 +13,7 @@ from services.worker.parsers.base import (
     DocumentParser,
     Paragraph,
     repair_arabic_text,
+    unwrap_hard_breaks,
 )
 
 # B1: a block must sit in the top or bottom margin band of its page to count
@@ -123,7 +124,7 @@ class PdfParser(DocumentParser):
             median_font = statistics.median(body_sizes) if body_sizes else None
 
             for block, font_size in zip(blocks, font_sizes):
-                text = repair_arabic_text(block[4].strip())
+                text = unwrap_hard_breaks(repair_arabic_text(block[4].strip()))
                 if not text:
                     continue
                 # B1: drop a repeated margin block only when THIS occurrence

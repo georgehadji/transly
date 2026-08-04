@@ -141,6 +141,73 @@ def _is_wrapped_continuation(previous: Paragraph, nxt: Paragraph) -> bool:
     return unicodedata.category(next_text[0]) == "Ll"
 
 
+# Romanian is written with comma-below s and t (U+0219 / U+021B). Legacy
+# encodings, older fonts and most pre-Unicode-5.2 typesetting use the cedilla
+# forms (U+015F / U+0163) instead. They render almost identically but are
+# different codepoints, so "şurcanu" and "șurcanu" are two distinct strings to
+# the TM's pgvector lookup, the glossary, and QA's consistency check - the same
+# word silently fails to match itself.
+#
+# This is gated on the source language rather than applied everywhere because
+# Turkish uses the cedilla forms correctly; running it over Turkish would be
+# corruption, not repair.
+_ROMANIAN_CEDILLA_TO_COMMA = str.maketrans(
+    {
+        "ş": "ș",
+        "Ş": "Ș",
+        "ţ": "ț",
+        "Ţ": "Ț",
+    }
+)
+
+
+def normalize_romanian_diacritics(text: str) -> str:
+    """Rewrite Romanian cedilla letters to their correct comma-below forms."""
+    return text.translate(_ROMANIAN_CEDILLA_TO_COMMA) if text else text
+
+
+def unwrap_hard_breaks(text: str) -> str:
+    """Rejoin lines *within* one block that a hard wrap split mid-sentence.
+
+    merge_wrapped_lines solves the same problem one level up, between adjacent
+    Paragraphs, which is the shape DOCX produces. PyMuPDF instead returns one
+    block per page with a newline at every visual line, so the break sits
+    inside a single Paragraph and merge_wrapped_lines never sees it.
+
+    Left in place these breaks are not cosmetic. SegmentClassifier._is_complex
+    treats more than three newlines as complexity, so a hard-wrapped paragraph
+    is routed to the expensive strong model and skipped past DeepL because of
+    how the page was typeset rather than what it says.
+
+    The join rule is deliberately the same narrow one _is_wrapped_continuation
+    uses: only when the line stops without sentence-ending punctuation and the
+    next opens lowercase. Blank lines are real paragraph boundaries and are
+    preserved, so genuine structure survives.
+    """
+    if not text or "\n" not in text:
+        return text
+
+    lines = text.split("\n")
+    out: list[str] = [lines[0]]
+    for line in lines[1:]:
+        previous = out[-1].rstrip()
+        nxt = line.lstrip()
+        joinable = (
+            previous
+            and nxt
+            and "\t" not in previous
+            and "\t" not in nxt
+            and previous.rstrip(_TRAILING)[-1:] not in _SENTENCE_ENDINGS
+            and not previous[-1:].isdigit()
+            and unicodedata.category(nxt[0]) == "Ll"
+        )
+        if joinable:
+            out[-1] = f"{previous} {nxt}"
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def merge_wrapped_lines(paragraphs: list[Paragraph]) -> list[Paragraph]:
     """Rejoin paragraphs that are really one sentence split by a hard break.
 

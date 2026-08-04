@@ -10,7 +10,9 @@ from docx import Document as DocxDocument
 from services.worker.parsers.base import (
     Paragraph,
     merge_wrapped_lines,
+    normalize_romanian_diacritics,
     repair_arabic_text,
+    unwrap_hard_breaks,
 )
 from services.worker.parsers.parser_factory import ParserFactory
 from services.worker.parsers.pdf_parser import (
@@ -319,3 +321,49 @@ def test_parser_factory_unsupported():
             ParserFactory.parse(path)
     finally:
         os.remove(path)
+
+
+def test_unwrap_hard_breaks_rejoins_a_wrapped_sentence():
+    """PyMuPDF returns one block per page with a newline at every visual line,
+    so the break sits inside a single paragraph where merge_wrapped_lines
+    cannot reach it."""
+    text = "Un gardian se aseza cu dosul pe cap,\nunul pe spate, unul pe mijloc."
+    assert unwrap_hard_breaks(text) == (
+        "Un gardian se aseza cu dosul pe cap, unul pe spate, unul pe mijloc."
+    )
+
+
+def test_unwrap_hard_breaks_keeps_complete_sentences_apart():
+    text = "Prima propozitie este completa.\nA doua incepe aici."
+    assert unwrap_hard_breaks(text) == text
+
+
+def test_unwrap_hard_breaks_keeps_a_break_before_a_capital():
+    """A capital opening the next line is the signal that it is a new
+    sentence or a heading, not the tail of the previous one."""
+    text = "fara punctuatie la final\nAcesta Incepe Cu Majuscula"
+    assert unwrap_hard_breaks(text) == text
+
+
+def test_unwrap_hard_breaks_leaves_tabular_rows_alone():
+    """Tabs mean table or contents rows, where the break is structural."""
+    text = "Capitolul unu\t3\ncapitolul doi\t7"
+    assert unwrap_hard_breaks(text) == text
+
+
+def test_unwrap_hard_breaks_is_a_noop_without_newlines():
+    assert unwrap_hard_breaks("o singura linie") == "o singura linie"
+    assert unwrap_hard_breaks("") == ""
+
+
+def test_normalize_romanian_diacritics_rewrites_cedilla_to_comma_below():
+    """Legacy Romanian typesetting uses cedilla s/t; the correct letters are
+    the comma-below forms. Same-looking glyphs, different codepoints, so the
+    TM and glossary otherwise fail to match a word against itself."""
+    assert normalize_romanian_diacritics("şurcanu ţara") == "șurcanu țara"
+    assert normalize_romanian_diacritics("ŞTEFAN ŢARA") == "ȘTEFAN ȚARA"
+
+
+def test_normalize_romanian_diacritics_leaves_correct_text_untouched():
+    correct = "și țara ăâî"
+    assert normalize_romanian_diacritics(correct) == correct
