@@ -21,8 +21,10 @@ import argparse
 import json
 import random
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.shared.models import QA_JUDGE_MODEL
 from services.worker.router.clients.openrouter import OpenRouterClient
 from services.worker.router.prompts import build_translation_prompt
@@ -105,6 +107,12 @@ def main() -> None:
     parser.add_argument("--judge", default=QA_JUDGE_MODEL, help="blind judge model")
     parser.add_argument("--top", type=int, default=None, help="limit to N sources")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=MAX_TRANSLATION_WORKERS,
+        help="cases scored concurrently",
+    )
     args = parser.parse_args()
 
     source_lang, target_lang = _split_pair(args.pair)
@@ -113,12 +121,9 @@ def main() -> None:
         raise SystemExit(f"No cases in {args.pair}_quality.jsonl")
 
     client = OpenRouterClient()
-    rng = random.Random(args.seed)
 
-    # model -> list of (adequacy, fluency)
-    scores: dict[str, list[tuple[float, float]]] = defaultdict(list)
-
-    for i, case in enumerate(pairs, 1):
+    def score_case(index: int, case: dict) -> list[tuple[str, tuple[float, float]]]:
+        """Translate one source with every candidate, then judge them blind."""
         source = case["source"]
         candidates = []
         for model in args.models:
@@ -135,15 +140,37 @@ def main() -> None:
             )
             candidates.append(response.text)
 
+        # Seeded per case rather than from one shared generator: with cases in
+        # flight concurrently, a shared rng would hand out shuffles in
+        # completion order and the run would stop being reproducible.
         order = list(range(len(candidates)))
-        rng.shuffle(order)
-        shuffled = [candidates[i] for i in order]
-        scored = _score_batch(client, args.judge, source, target_lang, shuffled)
-        for original_idx, (adequacy, fluency) in zip(order, scored):
-            scores[args.models[original_idx]].append((adequacy, fluency))
+        random.Random(args.seed + index).shuffle(order)
+        scored = _score_batch(
+            client, args.judge, source, target_lang, [candidates[i] for i in order]
+        )
+        return [
+            (args.models[original_idx], pair)
+            for original_idx, pair in zip(order, scored)
+        ]
 
-        if (i + 1) % 5 == 0 or i == len(pairs):
-            print(f"scored {i}/{len(pairs)}", flush=True)
+    # model -> list of (adequacy, fluency)
+    scores: dict[str, list[tuple[float, float]]] = defaultdict(list)
+
+    # Every case is (len(models) + 1) sequential network round trips, and real
+    # corpus segments are long. Run sequentially, a 50-case 4-model run does
+    # not finish inside a sensible timeout. Bounded the same way the worker
+    # bounds translation, so an eval cannot exhaust the provider's rate limit.
+    done = 0
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = {
+            pool.submit(score_case, i, case): i for i, case in enumerate(pairs)
+        }
+        for future in as_completed(futures):
+            for model, pair in future.result():
+                scores[model].append(pair)
+            done += 1
+            if done % 5 == 0 or done == len(pairs):
+                print(f"scored {done}/{len(pairs)}", flush=True)
 
     print("\nmodel\tmean adequacy\tmean fluency\t#cases")
     for model in args.models:

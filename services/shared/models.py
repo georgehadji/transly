@@ -59,20 +59,31 @@ DEFAULT_TIER = ModelTier(
     strong=TRANSLATION_MODEL_STRONG,
 )
 
-# el->zh and ro->el were measured with run_quality on 14 segments each (10 short
-# corpus lines plus 4 hard polytonic/theological passages) and deliberately got
-# NO entry here. Mean of adequacy and fluency, blind-judged:
+# ro->el, blind-judged over 50 real segments from a Romanian prison memoir
+# (services/worker/evals/datasets/ro_el_quality.jsonl). Mean of adequacy and
+# fluency:
 #
-#   el->zh   gpt-5.6-terra 4.86 | qwen3.7-plus 4.75 | deepseek-v4-pro 4.72
-#            glm-5.2 4.68 | qwen3.7-max 4.64
-#   ro->el   qwen3.7-max 4.97 | claude-sonnet-5 4.93 | gpt-5.6-terra 4.93
-#            qwen3.7-plus 4.90 | glm-5.2 4.75
+#   qwen3.7-max 4.65 | gpt-5.6-terra 4.52 | qwen3.7-plus 4.49
+#   claude-sonnet-5 3.96
 #
-# The spread is ~0.2 on a 5-point scale over 14 cases, which is inside the
-# noise; DEFAULT_TIER already holds the top scorer in each pair (gpt-5.6-terra
-# strong, qwen3.7-plus cheap). Pinning a route on that difference would encode
-# noise as a decision. The one signal that did repeat is negative: z-ai/glm-5.2
-# placed last in both pairs, so it is not a candidate for either.
+# Two things here are worth more than the ranking. claude-sonnet-5 is 0.69
+# below the top and drops to 3.80 on fluency alone - it is a bad fit for this
+# pair, not merely a weaker one. And the cheap default (4.49) is level with the
+# strong default (4.52), so escalating a hard Romanian segment to the current
+# strong tier buys nothing; switching the strong tier to qwen3.7-max does.
+#
+# The margin over gpt-5.6-terra is 0.13, which is modest, but it holds on both
+# axes independently and qwen3.7-max is cheaper per completion token, so the
+# route costs nothing to take.
+#
+# An earlier attempt on 10 composed sentences ranked NOTHING: four models tied
+# at exactly 5.00/5.00. Short clean prose is unable to separate models at this
+# level. Do not re-run this on toy data and conclude the pair is settled.
+#
+# el->zh got no entry: on 14 segments the spread was ~0.2, inside the noise,
+# and DEFAULT_TIER already holds the top scorer (gpt-5.6-terra 4.86, then
+# qwen3.7-plus 4.75). It needs the same corpus treatment once a Chinese
+# document exists. z-ai/glm-5.2 placed last in both pairs measured so far.
 #
 # Both pairs are DeepL-supported, so simple segments never reach these models
 # at all - the tier only decides what happens to complex ones.
@@ -80,6 +91,10 @@ MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
     ("ko", "en"): ModelTier(
         cheap="deepseek/deepseek-v4-flash-0731",
         strong="anthropic/claude-sonnet-5",
+    ),
+    ("ro", "el"): ModelTier(
+        cheap=TRANSLATION_MODEL_CHEAP,
+        strong="qwen/qwen3.7-max",
     ),
 }
 
