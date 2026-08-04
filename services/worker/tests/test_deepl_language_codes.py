@@ -64,3 +64,10 @@ def test_target_lang_preserves_regional_suffix_for_unknown_codes():
 def test_mapping_normalizes_case_and_whitespace():
     assert to_deepl_source_lang(" EN ") == "EN"
     assert to_deepl_target_lang(" EN ") == "EN-US"
+
+
+def test_french_uses_the_generic_code_in_both_directions():
+    """DeepL still accepts bare FR as a target, unlike English where plain EN
+    is rejected. FR-CA is a separate variant, not a display detail."""
+    assert to_deepl_source_lang("fr") == "FR"
+    assert to_deepl_target_lang("fr") == "FR"

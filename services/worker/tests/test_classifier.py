@@ -84,9 +84,11 @@ def test_classify_mismatched_script_falls_back_to_openrouter(classifier):
 
 
 def test_classify_unsupported_language_uses_openrouter(classifier):
+    # German, not French: fr became a supported, DeepL-routed language, so the
+    # old example started asserting the opposite of what it was written for.
     strategy = classifier.classify(
-        "Ceci est une phrase.",
-        source_lang="fr",
+        "Dies ist ein einfacher Satz.",
+        source_lang="de",
         target_lang="en",
     )
     assert strategy.provider == "openrouter"
@@ -255,3 +257,46 @@ def test_arabic_to_greek_overrides_the_default_strong_tier():
 
     assert tier_for("ar", "el").strong != DEFAULT_TIER.strong
     assert tier_for("ar", "el") == MODEL_ROUTES[("ar", "el")]
+
+
+def test_classify_simple_french_uses_deepl(classifier):
+    strategy = classifier.classify(
+        "Ceci est une phrase simple.",
+        source_lang="fr",
+        target_lang="el",
+    )
+    assert strategy.provider == "deepl"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("French", "fr"), ("fra", "fr"), ("fr-FR", "fr")],
+)
+def test_normalize_language_code_handles_french(raw, expected):
+    assert SegmentClassifier.normalize_language_code(raw) == expected
+
+
+def test_canadian_french_is_not_folded_into_french():
+    """fr-CA is a distinct DeepL target; folding it onto fr would ship
+    Metropolitan French to a project that asked for Quebec."""
+    assert SegmentClassifier.normalize_language_code("fr-CA") != "fr"
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [("ro", "ko"), ("ro", "zh"), ("ro", "sv"), ("el", "ar"), ("ro", "fr")],
+)
+def test_newly_requested_pairs_are_routable(classifier, source, target):
+    """These pairs needed no plumbing - every language already shipped - so
+    the guard is that they resolve to a real strategy rather than blowing up
+    or silently falling off the supported set."""
+    from services.shared.constants import SUPPORTED_LANGUAGES
+
+    assert source in SUPPORTED_LANGUAGES and target in SUPPORTED_LANGUAGES
+    strategy = classifier.classify(
+        "Line one\nLine two\nLine three\nLine four\nLine five",
+        source_lang=source,
+        target_lang=target,
+    )
+    assert strategy.provider == "openrouter"
+    assert strategy.model

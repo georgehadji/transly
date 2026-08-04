@@ -24,6 +24,7 @@ DEEPL_SOURCE_LANGUAGE_MAP = {
     "ko": "KO",
     "zh": "ZH",
     "ro": "RO",
+    "fr": "FR",
 }
 
 # Chinese target is ZH-HANS, not the bare ZH the source map uses. DeepL accepts
@@ -37,6 +38,10 @@ DEEPL_TARGET_LANGUAGE_MAP = {
     "ko": "KO",
     "zh": "ZH-HANS",
     "ro": "RO",
+    # Plain FR, not FR-FR. DeepL still accepts the generic code for French,
+    # unlike English where bare EN is rejected as a target. FR-CA is a
+    # genuinely different variant and would need its own language code.
+    "fr": "FR",
 }
 
 

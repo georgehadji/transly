@@ -122,5 +122,12 @@ class SegmentClassifier:
             "romanian": "ro",
             "ron": "ro",
             "rum": "ro",
+            "french": "fr",
+            "fra": "fr",
+            "fre": "fr",
+            "fr-fr": "fr",
+            # fr-CA is deliberately absent: Canadian French is a distinct
+            # DeepL target and folding it onto fr would silently ship
+            # Metropolitan French to a project that asked for Quebec.
         }
         return aliases.get(code, code)

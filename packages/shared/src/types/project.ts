@@ -11,6 +11,7 @@ export const SUPPORTED_LANGUAGES = [
   "ko",
   "zh",
   "ro",
+  "fr",
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -23,6 +24,7 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   ko: "Korean (한국어)",
   zh: "Simplified Chinese (简体中文)",
   ro: "Romanian (Română)",
+  fr: "French (Français)",
 };
 
 export const RTL_LANGUAGES: readonly string[] = ["ar"];

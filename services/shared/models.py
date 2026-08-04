@@ -46,16 +46,37 @@ DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
 #   plus     4.49   4.49   4.57   4.56   4.49   4.22   4.73   4.42   4.50
 #   sonnet-5 3.96   4.51   4.50   4.20   4.37   3.89   4.14   4.44   4.25
 #
+# Seven more pairs, adding qwen3.8-max as a candidate and dropping sonnet-5
+# (worst of the four above, winner of nothing):
+#
+#          ro->ko ro->zh ro->sv ro->fr el->ar el->fr en->fr
+#   3.8-max  4.46   4.44   4.39   4.39   4.44   4.44   4.60
+#   max      4.61   4.56   4.58   4.71   4.49   4.57   4.66
+#   terra    4.41   4.50   4.51   4.56   4.54   4.41   4.61
+#   plus     4.47   4.38   4.28   4.55   4.38   4.42   4.73
+#
+# qwen3.8-max is NOT adopted anywhere. It wins none of the seven, costs more
+# than qwen3.7-max (2.00/6.00 against 1.475/4.425), and - the disqualifying
+# part - failed 18 of 350 requests, 5.1%, peaking at 6/50 on el->ar. That is
+# the deepseek-v4-flash-0731 failure mode: a model that silently returns
+# nothing some of the time is worse than a steadily mediocre one, because a
+# retry hides it. It stays in MODEL_PRICING so the number is on record and
+# nobody has to re-measure it to find out.
+#
+# qwen3.7-max now wins or ties 12 of 15 pairs, which is what keeps it the
+# global default rather than any single pair's result.
+#
 # qwen3.7-max wins or ties seven of eight and is cheaper per completion token
 # than the gpt-5.6-terra it replaces (4.425 vs 6.00 per 1M). Promoting it to
 # the global strong default is what let three per-pair routes be deleted
 # rather than more added - see MODEL_ROUTES.
 #
-# One result worth keeping in view: on en->zh the CHEAP model wins outright
-# (plus 4.73 over max 4.70). Escalating an English->Chinese segment to the
-# strong tier buys nothing, so the complexity heuristic is spending money
-# there for no quality. Not encoded as a route because a route cannot express
-# "never escalate"; it needs a per-pair escalation rule instead.
+# One result worth keeping in view, and it repeated: on both en->zh (4.73 over
+# 4.70) and en->fr (4.73 over 4.66) the CHEAP model wins outright. Escalating
+# an English-source segment to the strong tier buys nothing measurable, so the
+# complexity heuristic is spending money there for no quality. Not encoded as
+# a route, because a route cannot express "never escalate" - that needs a
+# per-pair escalation rule.
 TRANSLATION_MODEL_CHEAP = "qwen/qwen3.7-plus"
 TRANSLATION_MODEL_STRONG = "qwen/qwen3.7-max"
 
@@ -120,8 +141,16 @@ DEFAULT_TIER = ModelTier(
 # All these pairs are DeepL-supported, so simple segments never reach these
 # models - the tier only decides what happens to complex ones.
 MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
-    # The only pair the global default does not already serve best.
+    # Arabic, both directions. The only pairs of the fifteen measured where the
+    # global default is not the best answer, and the effect is symmetric:
+    # gpt-5.6-terra leads on adequacy in and out of Arabic (ar->el 4.64 vs
+    # 4.32, el->ar 4.66 vs 4.36) while losing on fluency. For a script the
+    # judge reads poorly, adequacy is the axis to buy.
     ("ar", "el"): ModelTier(
+        cheap=TRANSLATION_MODEL_CHEAP,
+        strong="openai/gpt-5.6-terra",
+    ),
+    ("el", "ar"): ModelTier(
         cheap=TRANSLATION_MODEL_CHEAP,
         strong="openai/gpt-5.6-terra",
     ),
@@ -191,6 +220,7 @@ MODEL_PRICING: dict[str, tuple[float, float]] = {
     "openai/gpt-4o-mini": (0.15, 0.60),
     "anthropic/claude-opus-5": (5.00, 25.00),
     "anthropic/claude-sonnet-5": (2.00, 10.00),
+    "qwen/qwen3.8-max": (2.00, 6.00),
     "qwen/qwen3.7-max": (1.475, 4.425),
     "qwen/qwen3.7-plus": (0.32, 1.28),
     "qwen/qwen3.7-flash": (0.03, 0.13),

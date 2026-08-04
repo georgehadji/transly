@@ -156,7 +156,9 @@ def test_translate_document_endpoint_wrong_status(client):
 def test_create_project_rejects_unsupported_language(client):
     response = client.post(
         "/projects",
-        json={"name": "Bad Project", "source_language": "fr", "target_language": "en"},
+        # German, not French: fr became a supported language, so the old
+        # example stopped testing rejection and started testing acceptance.
+        json={"name": "Bad Project", "source_language": "de", "target_language": "en"},
     )
     assert response.status_code == 422
 
