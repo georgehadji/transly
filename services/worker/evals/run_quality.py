@@ -74,8 +74,18 @@ def _score_batch(
     source: str,
     target_lang: str,
     candidates: list[str],
-) -> list[float]:
-    """Score candidates blindly, returning (adequacy, fluency) per candidate."""
+) -> list[tuple[float, float] | None]:
+    """Score candidates blindly, returning (adequacy, fluency) per candidate.
+
+    An entry is None when the judge did not return a usable verdict for that
+    candidate - malformed JSON, a missing field, an unrecognised candidate
+    letter. This used to raise, which killed the whole run: on a 50-case en_mi
+    run, one bad row from the judge at case 31 discarded the 20 cases still in
+    flight, along with the network spend already paid for them. A candidate
+    the judge could not score is a result in the same sense a model that
+    cannot translate is - score_case already treats that case the same way,
+    this makes the judge side of the harness consistent with it.
+    """
     letters = [_candidate_label(candidates, i) for i in range(len(candidates))]
     block = "\n".join(f"Candidate {letter}: {text}" for letter, text in zip(letters, candidates))
     prompt = (
@@ -91,12 +101,15 @@ def _score_batch(
     try:
         parsed = json.loads(response.text)
     except json.JSONDecodeError:
-        raise RuntimeError(f"Judge returned non-JSON: {response.text[:200]!r}")
+        return [None] * len(candidates)
 
-    scores: list[tuple[float, float]] = [(0.0, 0.0)] * len(candidates)
+    scores: list[tuple[float, float] | None] = [None] * len(candidates)
     for row in parsed:
-        idx = letters.index(row["candidate"])
-        scores[idx] = (float(row["adequacy"]), float(row["fluency"]))
+        try:
+            idx = letters.index(row["candidate"])
+            scores[idx] = (float(row["adequacy"]), float(row["fluency"]))
+        except (KeyError, ValueError, TypeError):
+            continue
     return scores
 
 
@@ -165,10 +178,14 @@ def main() -> None:
         scored = _score_batch(
             client, args.judge, source, target_lang, [candidates[i] for i in order]
         )
-        return (
-            [(answered[original_idx], pair) for original_idx, pair in zip(order, scored)],
-            failed,
-        )
+        case_scores = []
+        for original_idx, pair in zip(order, scored):
+            model = answered[original_idx]
+            if pair is None:
+                failed.append(model)
+            else:
+                case_scores.append((model, pair))
+        return case_scores, failed
 
     # model -> list of (adequacy, fluency)
     scores: dict[str, list[tuple[float, float]]] = defaultdict(list)

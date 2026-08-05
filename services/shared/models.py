@@ -63,16 +63,16 @@ DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
 # retry hides it. It stays in MODEL_PRICING so the number is on record and
 # nobody has to re-measure it to find out.
 #
-# qwen3.7-max now wins or ties 12 of 16 pairs, which is what keeps it the
+# qwen3.7-max now wins or ties 12 of 17 pairs, which is what keeps it the
 # global default rather than any single pair's result.
 #
-# Maori (el->mi) is the one pair that breaks the usual shape: terra 4.29,
-# qwen3.7-max 4.17, qwen3.7-plus 3.84, sonnet-5 3.60. Every model scores lower
-# than on any other pair and the cheap tier falls off a cliff, so el->mi is
-# the only route that overrides both tiers. en->mi is UNMEASURED: the run died
-# at 10/50 on OpenRouter 402 (credits exhausted), so it falls through to
-# DEFAULT_TIER on the assumption that what held for el->mi holds here, which
-# is exactly the kind of assumption the rest of this table exists to avoid.
+# Maori (el->mi, en->mi) breaks the usual shape on both source languages:
+# every model scores lower than on any other measured pair and the cheap
+# default's fall-off is worse from English (3.25) than from Greek (3.84), so
+# both are routes that override both tiers - see MODEL_ROUTES. en->mi was
+# re-run after a harness bug (below) that first killed it at 10/50 on
+# OpenRouter 402, and again at 30/50 on a malformed judge row; the second
+# failure was real and would have hit any pair, not particular to Maori.
 #
 # qwen3.7-max wins or ties seven of eight and is cheaper per completion token
 # than the gpt-5.6-terra it replaces (4.425 vs 6.00 per 1M). Promoting it to
@@ -163,14 +163,20 @@ MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
         strong="openai/gpt-5.6-terra",
     ),
     # el->mi   terra 4.29 | qwen3.7-max 4.17 | qwen3.7-plus 3.84 | sonnet 3.60
+    # en->mi   terra 4.36 | qwen3.7-max 4.11 | sonnet 3.73        | plus 3.25
     #
-    # The only route that overrides BOTH tiers, because Maori is the only
-    # measured pair where the cheap default is not merely behind but bad in
-    # absolute terms: 3.84 against 4.2-4.7 everywhere else. Every model scores
-    # lower here - te reo Maori is genuinely low-resource - so the usual
-    # "cheap tier is close enough for simple segments" assumption does not
-    # hold and even easy segments get qwen3.7-max.
+    # Both override BOTH tiers, because Maori is the only language where the
+    # cheap default is not merely behind but bad in absolute terms - 3.25-3.84
+    # against 4.2-4.7 everywhere else, WORSE into Maori from English than from
+    # Greek. Every model scores lower here than on any other measured pair;
+    # te reo Maori is genuinely low-resource, so the usual "cheap is close
+    # enough for simple segments" assumption does not hold and even easy
+    # segments get qwen3.7-max.
     ("el", "mi"): ModelTier(
+        cheap="qwen/qwen3.7-max",
+        strong="openai/gpt-5.6-terra",
+    ),
+    ("en", "mi"): ModelTier(
         cheap="qwen/qwen3.7-max",
         strong="openai/gpt-5.6-terra",
     ),
