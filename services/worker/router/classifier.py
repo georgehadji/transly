@@ -50,10 +50,20 @@ class SegmentClassifier:
         source_lang = source_lang.lower().strip()
         target_lang = target_lang.lower().strip()
 
-        if self._should_use_deepl(text, source_lang, target_lang):
-            return TranslationStrategy(provider="deepl", model="deepl")
-
         tier = tier_for(source_lang, target_lang)
+
+        if self._should_use_deepl(text, source_lang, target_lang):
+            # `model` is the understudy the gateway falls to when DeepL is
+            # unavailable, not a DeepL model id - DeepL takes no model
+            # argument. It used to be the literal "deepl", which is not an
+            # OpenRouter model: with the quota spent, every simple segment
+            # fired one guaranteed-400 request and then landed on the head of
+            # TRANSLATION_FALLBACK_MODELS, bypassing MODEL_ROUTES for exactly
+            # the segments DeepL used to own. DeepL is only chosen for text
+            # `_is_complex` rejects, so the cheap tier is the same call this
+            # method would have returned anyway.
+            return TranslationStrategy(provider="deepl", model=tier.cheap)
+
         close_tm_match = (
             tm_distance is not None and tm_distance < TM_ROUTE_DOWN_THRESHOLD
         )

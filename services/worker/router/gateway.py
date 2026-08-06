@@ -154,7 +154,12 @@ class TranslationGateway:
         # Fallback to OpenRouter, starting with the requested model, ordered by
         # rolling health: a model failing every call sinks to last within this
         # document instead of being retried first on every segment.
-        models = [model] + [m for m in FALLBACK_OPENROUTER_MODELS if m != model]
+        # "deepl" names a provider, not an OpenRouter model, so it can only
+        # 400 here. The classifier no longer emits it; this guards callers
+        # that predate that fix - a task queued before deploy, say - from
+        # spending a round trip to discover it.
+        requested = [model] if model != "deepl" else []
+        models = requested + [m for m in FALLBACK_OPENROUTER_MODELS if m != model]
         models = order_models_by_health(models, self._model_health)
         last_error: Exception | None = None
 

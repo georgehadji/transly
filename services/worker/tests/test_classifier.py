@@ -2,7 +2,7 @@
 
 import pytest
 
-from services.shared.models import DEFAULT_TIER, MODEL_ROUTES
+from services.shared.models import DEFAULT_TIER, MODEL_ROUTES, tier_for
 from services.worker.router.classifier import (
     _DEFAULT_CHEAP_MODEL,
     _DEFAULT_STRONG_MODEL,
@@ -22,7 +22,31 @@ def test_classify_simple_greek_uses_deepl(classifier):
         target_lang="en",
     )
     assert strategy.provider == "deepl"
-    assert strategy.model == "deepl"
+    # The model field is DeepL's understudy, not a DeepL model id. See
+    # test_deepl_strategy_carries_the_routed_model_not_the_string_deepl.
+    assert strategy.model == tier_for("el", "en").cheap
+
+
+def test_deepl_strategy_carries_the_routed_model_not_the_string_deepl(classifier):
+    """Regression: a DeepL-routed segment must name a real fallback model.
+
+    `TranslationGateway.translate` builds its OpenRouter chain as
+    `[model] + fallbacks`. When this field was the literal "deepl", a dead
+    DeepL made every simple segment fire one guaranteed-400 request and then
+    land on the *head of the fallback list* - so MODEL_ROUTES was silently
+    bypassed for exactly the segments DeepL used to own. Observed on a live
+    en->zh book: 27 of 32 segments ran on the fallback head instead of the
+    routed qwen tier.
+
+    DeepL is only chosen for text `_is_complex` rejects, so the cheap tier is
+    the right understudy: same call the classifier would have made anyway.
+    """
+    for source, target in (("el", "en"), ("en", "el"), ("en", "zh"), ("el", "zh")):
+        strategy = classifier.classify("A short simple sentence.", source, target)
+        if strategy.provider != "deepl":
+            continue
+        assert strategy.model != "deepl"
+        assert strategy.model == tier_for(source, target).cheap
 
 
 def test_classify_simple_english_uses_deepl(classifier):

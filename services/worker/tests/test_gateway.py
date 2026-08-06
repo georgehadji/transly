@@ -86,6 +86,72 @@ def test_deepl_failure_falls_back_to_openrouter():
     assert result.model == "openai/gpt-4o"
 
 
+def test_dead_deepl_routes_to_the_pairs_tier_not_the_fallback_head():
+    """Regression: with DeepL dead, routing must still decide the model.
+
+    Observed on a live en->zh run: 27 of 32 segments came back on
+    openai/gpt-5.6-terra - the head of TRANSLATION_FALLBACK_MODELS - because
+    the classifier handed the gateway the literal string "deepl" as the model
+    to try first. That is not an OpenRouter model id, so it 400'd, and the
+    chain moved to its own first entry instead of the pair's routed tier.
+
+    Wired end to end through the real classifier: the assertion is about what
+    a DeepL-routed segment actually runs on, not about either piece alone.
+    """
+    from services.shared.models import TRANSLATION_FALLBACK_MODELS, tier_for
+    from services.worker.router.classifier import SegmentClassifier
+
+    attempted: list[str] = []
+
+    class _RecordingOpenRouter(_StubOpenRouter):
+        def translate(self, model, system_prompt, user_prompt):
+            attempted.append(model)
+            return super().translate(model, system_prompt, user_prompt)
+
+    strategy = SegmentClassifier().classify("A short simple sentence.", "en", "zh")
+    assert strategy.provider == "deepl", "this test is about the DeepL path"
+
+    gateway = TranslationGateway(
+        deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter()
+    )
+    result = gateway.translate(
+        "A short simple sentence.",
+        "en",
+        "zh",
+        provider=strategy.provider,
+        model=strategy.model,
+    )
+
+    assert result.model == tier_for("en", "zh").cheap
+    assert attempted[0] == tier_for("en", "zh").cheap
+    assert "deepl" not in attempted, "the literal 'deepl' is not an OpenRouter model"
+    # The bug's signature: the fallback head answering for a routed pair.
+    assert attempted[0] != TRANSLATION_FALLBACK_MODELS[0]
+
+
+def test_gateway_never_sends_the_literal_deepl_to_openrouter():
+    """Belt to the classifier's braces.
+
+    Any caller that still passes model="deepl" - older queued tasks, a future
+    caller - must not turn it into an OpenRouter request that is guaranteed to
+    400. The chain drops it and starts at the configured fallbacks.
+    """
+    attempted: list[str] = []
+
+    class _RecordingOpenRouter(_StubOpenRouter):
+        def translate(self, model, system_prompt, user_prompt):
+            attempted.append(model)
+            return super().translate(model, system_prompt, user_prompt)
+
+    gateway = TranslationGateway(
+        deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter()
+    )
+    result = gateway.translate("text", "el", "en", provider="deepl", model="deepl")
+
+    assert "deepl" not in attempted
+    assert result.model == attempted[0]
+
+
 def test_order_models_by_health_keeps_configured_order_without_evidence():
     """A4: with no health data every model is treated as healthy and the
     configured order (requested model first) must win."""
