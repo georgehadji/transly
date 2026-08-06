@@ -43,7 +43,45 @@ The hallucination judge alone is 265 tokens of fixed instructions - the
 "what is NOT fabrication" list - re-sent for every segment. Over this one
 book that is 2156 x 401 = **864,556 tokens of pure boilerplate**.
 
-## 1. Restore DeepL (biggest lever by an order of magnitude)
+## 1. Restore DeepL - WITHDRAWN once it stopped being free
+
+**This section's original recommendation was wrong and is kept for the
+record.** It priced DeepL at zero, because the Free tier had not yet run out.
+It has: `/usage` reports 500,000 of 500,000 characters used, 0 remaining.
+
+Priced against the paid tier the conclusion inverts. Per 1,000,000 source
+characters:
+
+    qwen3.7-plus  translate $0.40 + combined judge $0.16 =  $0.56
+    qwen3.7-max   translate $1.48 + combined judge $0.74 =  $2.21
+    DeepL API Growth  EUR 29.75/month, 1M chars included  = ~$32
+
+**Paid DeepL is roughly 57x the cost of routing the same characters through
+qwen3.7-plus, and 14x qwen3.7-max.** Model prices collapsed; a dedicated MT
+API priced per character did not follow. Do not buy DeepL API Growth to save
+money on translation - it does the opposite.
+
+DeepL may still earn its price on quality or latency for short simple
+segments, but that is unmeasured here: every eval in this repo compares LLMs
+against each other, never against DeepL. Measuring it needs a working key.
+
+Nothing is broken meanwhile. `TranslationGateway` already falls through to the
+OpenRouter chain, which is why translation kept working after the quota ran
+out.
+
+Two product traps, both of which cost time:
+
+- **DeepL Pro and the DeepL API are separate products.** A DeepL Pro
+  subscription - the web translator, sold per user with a file-translation
+  count - grants no API access at all. DeepL's own pricing page says
+  "Developer does not include access to the web translator" from the other
+  direction. Only an API plan changes what `DEEPL_API_KEY` can do.
+- **The free allowance is not obviously renewable.** This key reports the
+  legacy 500k limit; the current signup page instead advertises a *one-time*
+  credit of 1 million characters on the Developer plan. Do not assume waiting
+  restores service - check the account's usage page for a reset date.
+
+### Original section, kept for the record
 
     SegmentClassifier over the real book, ro->el:
     segments  2156   deepl-routable 1897 (87%)

@@ -67,6 +67,23 @@ def to_deepl_target_lang(code: str) -> str:
     return normalized.upper()
 
 
+# DeepL statuses that will not change by asking again. Retrying these burns the
+# full 1+2+4s backoff per segment before the gateway falls through to
+# OpenRouter - on a book with 1897 DeepL-routable segments that is hours of
+# pure sleeping, which is what an exhausted quota actually produced.
+#
+#   456 quota exceeded     403 bad key     401 unauthorised
+#   400 malformed request  404 unknown endpoint
+#
+# 429 (rate limit) and 5xx are deliberately absent: those do clear on their
+# own, so they keep the retry.
+_NON_RETRYABLE_STATUS = frozenset({400, 401, 403, 404, 456})
+
+
+class DeepLQuotaExceeded(RuntimeError):
+    """Raised on 456 so callers can tell 'out of quota' from 'broken'."""
+
+
 @dataclass
 class DeepLResponse:
     text: str
@@ -108,6 +125,20 @@ class DeepLClient:
                     text=translation["text"],
                     detected_source_language=translation.get("detected_source_language"),
                 )
+            except httpx.HTTPStatusError as e:
+                status = e.response.status_code
+                if status in _NON_RETRYABLE_STATUS:
+                    if status == 456:
+                        raise DeepLQuotaExceeded(
+                            "DeepL character quota exhausted; falling back to "
+                            "the OpenRouter chain"
+                        ) from e
+                    raise
+                last_error = e
+                if attempt < max_retries:
+                    import time
+                    time.sleep(2 ** attempt)
+                continue
             except Exception as e:
                 last_error = e
                 if attempt < max_retries:

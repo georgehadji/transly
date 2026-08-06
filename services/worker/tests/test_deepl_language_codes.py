@@ -79,3 +79,67 @@ def test_maori_uses_the_generic_code_in_both_directions():
     so this guards the mapping, not DeepL's behaviour."""
     assert to_deepl_source_lang("mi") == "MI"
     assert to_deepl_target_lang("mi") == "MI"
+
+
+def test_quota_exhaustion_fails_fast_without_retrying():
+    """456 means the month's characters are gone. Retrying it burns the full
+    1+2+4s backoff per segment before the gateway falls through to
+    OpenRouter - hours of sleeping across a book."""
+    import httpx
+    import pytest as _pytest
+
+    from services.worker.router.clients.deepl import DeepLClient, DeepLQuotaExceeded
+
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(456, json={"message": "Quota Exceeded"})
+
+    client = DeepLClient(api_key="fake:fx")
+    client.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with _pytest.raises(DeepLQuotaExceeded):
+        client.translate("text", "el", "en")
+    assert calls["n"] == 1, "456 must not be retried"
+
+
+def test_server_errors_are_still_retried():
+    """5xx is the case retrying exists for, so it must keep the backoff."""
+    import httpx
+    import pytest as _pytest
+
+    from services.worker.router.clients.deepl import DeepLClient
+
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(503, json={"message": "unavailable"})
+
+    client = DeepLClient(api_key="fake:fx")
+    client.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with _pytest.raises(Exception):
+        client.translate("text", "el", "en", max_retries=1)
+    assert calls["n"] == 2, "5xx must still retry"
+
+
+def test_bad_key_fails_fast():
+    import httpx
+    import pytest as _pytest
+
+    from services.worker.router.clients.deepl import DeepLClient
+
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(403, json={"message": "forbidden"})
+
+    client = DeepLClient(api_key="fake:fx")
+    client.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with _pytest.raises(httpx.HTTPStatusError):
+        client.translate("text", "el", "en")
+    assert calls["n"] == 1
