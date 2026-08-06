@@ -129,3 +129,50 @@ def test_model_health_rolling_window_forgets_old_failures():
     for _ in range(25):
         health.record(True)
     assert health.success_rate == 1.0
+
+
+def test_dead_deepl_stops_being_tried_after_the_breaker_opens():
+    """With the free quota spent, DeepL returns 456 forever. The breaker must
+    stop asking: otherwise every segment of a 2000-segment book pays a failed
+    round trip before falling through to OpenRouter."""
+    import httpx
+
+    from services.worker.router.clients.deepl import DeepLClient
+    from services.worker.router.gateway import TranslationGateway
+
+    deepl_calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        deepl_calls["n"] += 1
+        return httpx.Response(456, json={"message": "Quota Exceeded"})
+
+    deepl = DeepLClient(api_key="fake:fx")
+    deepl.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    class _OpenRouter:
+        def translate(self, model, system_prompt, user_prompt, **kwargs):
+            class _R:
+                text = "translated"
+                model = "qwen/qwen3.7-plus"
+                cost_usd = 0.0001
+
+            return _R()
+
+    gateway = TranslationGateway(deepl=deepl, openrouter=_OpenRouter())
+
+    for _ in range(100):
+        result = gateway.translate(
+            source_text="o propozitie",
+            source_lang="ro",
+            target_lang="el",
+            provider="deepl",
+            model="qwen/qwen3.7-plus",
+        )
+        assert result.text == "translated"
+
+    # 3 = CircuitBreaker.failure_threshold. Without fail-fast each of these
+    # would also have burned 1+2+4s of backoff.
+    assert deepl_calls["n"] == 3, (
+        f"DeepL was called {deepl_calls['n']} times; the breaker should have "
+        "opened after 3"
+    )
