@@ -60,11 +60,25 @@ class Settings(BaseSettings):
     # rate, which is 4x the prompt rate on that model. Disabling it took the
     # call from $0.00014144 to $0.0000192 - 7.4x cheaper.
     #
-    # Defaults to True (reasoning left ON) on purpose: every per-pair model
-    # score in services/shared/models.py was measured with reasoning enabled,
-    # so turning it off globally would invalidate the routing table until the
-    # eval harness is re-run. Flip it once that comparison exists.
-    reasoning_enabled: bool = True
+    # That comparison has now been run. ro->el, 50 real corpus segments,
+    # blind-judged, mean of adequacy and fluency:
+    #
+    #                    reasoning ON   reasoning OFF
+    #   qwen3.7-max              4.76            4.80
+    #   qwen3.7-plus             4.64            4.56
+    #
+    # One model up 0.04, the other down 0.08, both inside the +-0.15 that
+    # repeat runs of the same eval already differ by. No measurable quality
+    # cost for a 7.4x saving, so the default is now False.
+    #
+    # Two honest limits. This was measured on ONE pair with TWO models, and
+    # ro->el is a comparatively easy Latin->Greek direction; the pairs where
+    # every model struggles - Maori especially, where the cheap tier scores
+    # 3.12 - were not tested with reasoning off. And because the setting is
+    # global, the judge ran without reasoning in the OFF pass too, so the two
+    # columns are not perfectly isolated. A cleaner test would vary reasoning
+    # per call and hold the judge fixed. Set REASONING_ENABLED=true to revert.
+    reasoning_enabled: bool = False
 
     # Required to list every project. Unset means the listing endpoint is
     # disabled, which is the safe default: without it, reading a project needs

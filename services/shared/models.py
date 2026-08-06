@@ -165,6 +165,12 @@ MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
     # el->mi   terra 4.29 | qwen3.7-max 4.17 | qwen3.7-plus 3.84 | sonnet 3.60
     # en->mi   terra 4.36 | qwen3.7-max 4.11 | sonnet 3.73        | plus 3.25
     #
+    # en->mi was measured twice, independently. The second run scored terra
+    # 4.41 | max 4.26 | sonnet 3.73 | plus 3.12 - same ranking, same verdict,
+    # roughly +-0.15 on the individual means. That spread is what run-to-run
+    # noise looks like on 50 segments, and it is worth more than either run
+    # alone: the ordering here is reproducible, not a single sample.
+    #
     # Both override BOTH tiers, because Maori is the only language where the
     # cheap default is not merely behind but bad in absolute terms - 3.25-3.84
     # against 4.2-4.7 everywhere else, WORSE into Maori from English than from
