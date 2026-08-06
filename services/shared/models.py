@@ -79,12 +79,29 @@ DEEPL_API_URL_PRO = "https://api.deepl.com/v2/translate"
 # the global strong default is what let three per-pair routes be deleted
 # rather than more added - see MODEL_ROUTES.
 #
-# One result worth keeping in view, and it repeated: on both en->zh (4.73 over
-# 4.70) and en->fr (4.73 over 4.66) the CHEAP model wins outright. Escalating
-# an English-source segment to the strong tier buys nothing measurable, so the
-# complexity heuristic is spending money there for no quality. Not encoded as
-# a route, because a route cannot express "never escalate" - that needs a
-# per-pair escalation rule.
+# The "cheap model wins on English-source pairs" result WAS TRUE AND IS NOT
+# ANY MORE. It was measured with reasoning enabled. Re-measured on the four
+# pairs below under the current reasoning-off default, mean of adequacy and
+# fluency, 50 real segments each:
+#
+#            el->zh   el->ko   en->zh   en->ko
+#   plus       4.55     4.57     4.72     4.63
+#   max        4.86     4.69     4.78     4.80
+#   strong-cheap +0.31   +0.12    +0.06    +0.17
+#
+# en->zh flipped from -0.03 to +0.06 and every pair now favours the strong
+# tier, so the plan to stop escalating these pairs was dropped. Escalation
+# earns its cost here.
+#
+# Turning reasoning off did not hurt any of the four - it helped, and helped
+# the strong model most: max gained +0.25 on el->zh and +0.24 on en->ko while
+# plus stayed flat. This also retires the open risk noted against
+# REASONING_ENABLED, which had only ever been validated on ro->el.
+#
+# One caveat on reading the gaps: run_quality gives every model all 50
+# segments, but production only sends the cheap tier the segments the
+# complexity heuristic judged simple. The +0.31 on el->zh is the gap over the
+# whole mix, not what the cheap tier costs on the easy text it actually gets.
 TRANSLATION_MODEL_CHEAP = "qwen/qwen3.7-plus"
 TRANSLATION_MODEL_STRONG = "qwen/qwen3.7-max"
 
