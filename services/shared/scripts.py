@@ -76,6 +76,17 @@ def script_matches_language(text: str, language: str) -> bool:
     return any(unicodedata.category(char).startswith("L") for char in stripped)
 
 
+def has_letters(text: str) -> bool:
+    """True when `text` contains at least one letter in any script.
+
+    A segment without letters carries no language: page numbers, rule lines,
+    lone punctuation. Translating one costs three LLM calls and ~400 tokens of
+    prompt boilerplate to hand back the digits it was given, and the QA judges
+    then flag the result because a bare "2" has no counterpart to check.
+    """
+    return any(unicodedata.category(char).startswith("L") for char in text)
+
+
 def script_letter_counts(text: str) -> Counter[str]:
     """Count letters of each Transly-supported script in `text`.
 

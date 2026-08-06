@@ -1,19 +1,24 @@
 """QA pipeline that runs all agents on a segment."""
 
 from services.worker.agents.base import QAAgent, QAFlag
+from services.worker.agents.combined_judge import CombinedJudgeAgent
 from services.worker.agents.consistency import ConsistencyAgent
-from services.worker.agents.fluency import FluencyAgent
-from services.worker.agents.hallucination import HallucinationAgent
 from services.worker.agents.terminology import TerminologyAgent
 
 
 class QAPipeline:
     def __init__(self, agents: list[QAAgent] | None = None):
+        # CombinedJudgeAgent replaces FluencyAgent + HallucinationAgent in the
+        # default set: they asked the same model about the same two texts, one
+        # after the other. One call instead of two, and the segment crosses the
+        # wire once instead of twice. The flags it emits keep the original
+        # "fluency" and "hallucination" agent names, so stored qa_flags and the
+        # dashboard are unaffected. Both original agents still exist and can be
+        # passed in explicitly; the eval harness scores them individually.
         self.agents = agents or [
             TerminologyAgent(),
             ConsistencyAgent(),
-            FluencyAgent(),
-            HallucinationAgent(),
+            CombinedJudgeAgent(),
         ]
 
     def run(

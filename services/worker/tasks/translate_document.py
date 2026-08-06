@@ -1,6 +1,7 @@
 """Document translation background task."""
 
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from uuid import UUID
@@ -11,6 +12,7 @@ from services.api.models import Chapter, Document, GlossaryEntry, Project, Segme
 from services.api.progress import publish_progress
 from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.shared.models import tier_for
+from services.shared.scripts import has_letters
 from services.worker.agents.base import QAFlag
 from services.worker.agents.pipeline import QAPipeline
 from services.worker.celery_app import app as celery_app
@@ -25,6 +27,32 @@ from services.worker.router.gateway import TranslationGateway, TranslationResult
 from services.worker.translation_memory import TranslationMemory
 
 logger = logging.getLogger(__name__)
+
+
+class TranslationMemo:
+    """Exact-duplicate short-circuit for one document run.
+
+    Distinct from TranslationMemory, which is a fuzzy pgvector search that
+    returns few-shot examples and still makes the call. This skips the call
+    entirely when the identical source string has already been translated in
+    this run - running heads, refrains, repeated formulae. On the Romanian
+    memoir that is 123 of 2156 sends, 5%.
+
+    Two threads racing on the same unseen text both miss and both translate;
+    that wastes one call and is not worth a per-key lock to avoid.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._done: dict[str, dict] = {}
+
+    def get(self, source_text: str) -> dict | None:
+        with self._lock:
+            return self._done.get(source_text)
+
+    def put(self, source_text: str, payload: dict) -> None:
+        with self._lock:
+            self._done.setdefault(source_text, payload)
 
 
 @celery_app.task(bind=True, max_retries=3)
@@ -96,6 +124,7 @@ def translate_document(self, document_id: str) -> dict:
     # Translate segments with bounded concurrency. Each worker uses its own DB
     # session so the shared SQLAlchemy session is not passed across threads.
     completed = 0
+    memo = TranslationMemo()
     try:
         with ThreadPoolExecutor(max_workers=MAX_TRANSLATION_WORKERS) as executor:
             futures = {
@@ -109,6 +138,7 @@ def translate_document(self, document_id: str) -> dict:
                     classifier=classifier,
                     gateway=gateway,
                     qa_pipeline=qa_pipeline,
+                    memo=memo,
                 ): segment.id
                 for segment in segments
             }
@@ -207,6 +237,7 @@ def _translate_segment(
     classifier: SegmentClassifier,
     gateway: TranslationGateway,
     qa_pipeline: QAPipeline,
+    memo: "TranslationMemo | None" = None,
 ) -> None:
     """Translate a single segment in its own session and thread."""
     with SyncSessionLocal() as session:
@@ -216,6 +247,42 @@ def _translate_segment(
         tm = TranslationMemory(session)
         segment = session.query(Segment).filter(Segment.id == segment_id).first()
         if not segment or segment.status != "pending":
+            return
+
+        # Nothing with a letter in it needs a model. On the Romanian memoir
+        # 241 of 2156 segments (11%) are page numbers, rule lines or a lone
+        # full stop, and each was costing an embedding, a rerank, a
+        # translation and two judge calls to hand back the digits it was
+        # given. The QA agents then flagged the result, because a bare "2"
+        # has no counterpart to check against.
+        if not has_letters(segment.source_text):
+            _finish_segment(
+                segment,
+                target_text=segment.source_text,
+                model_used="skipped:no-letters",
+                cost=0,
+                qa_cost=0,
+                flags=[],
+                extra_metadata={"skipped": "no-letters"},
+            )
+            session.commit()
+            return
+
+        # Exact duplicate already translated in this run: reuse it rather than
+        # paying for the same string twice. Cost is recorded as zero because
+        # this segment did not spend anything; the first occurrence carries it.
+        cached = memo.get(segment.source_text) if memo else None
+        if cached:
+            _finish_segment(
+                segment,
+                target_text=cached["target_text"],
+                model_used=cached["model_used"],
+                cost=0,
+                qa_cost=0,
+                flags=cached["flags"],
+                extra_metadata={"deduplicated": True},
+            )
+            session.commit()
             return
 
         # D2: each stage's elapsed milliseconds land in Segment.metadata_ so
@@ -292,29 +359,69 @@ def _translate_segment(
         )
         timings = {key: round(value, 1) for key, value in timings.items()}
 
-        segment.target_text = result.text
-        segment.model_used = result.model
-        segment.cost = result.cost
-        segment.qa_cost = qa_cost
-
-        segment.qa_flags = {
-            "flags": [
-                {"agent": f.agent, "severity": f.severity, "message": f.message}
-                for f in flags
-            ],
-            "has_errors": any(f.severity == "error" for f in flags),
-            "has_warnings": any(f.severity == "warning" for f in flags),
-        }
-
-        metadata = dict(segment.metadata_ or {})
-        metadata["timings_ms"] = timings
+        extra_metadata: dict = {"timings_ms": timings}
         if escalation_meta["escalated"]:
-            metadata["escalated"] = True
-            metadata["models_used"] = escalation_meta["models_used"]
-        segment.metadata_ = metadata
+            extra_metadata["escalated"] = True
+            extra_metadata["models_used"] = escalation_meta["models_used"]
 
-        if flags and any(f.severity in ("error", "warning") for f in flags):
-            segment.status = "qa_flagged"
-        else:
-            segment.status = "translated"
+        _finish_segment(
+            segment,
+            target_text=result.text,
+            model_used=result.model,
+            cost=result.cost,
+            qa_cost=qa_cost,
+            flags=flags,
+            extra_metadata=extra_metadata,
+        )
         session.commit()
+
+        # Recorded only after a successful commit, so a failed segment is not
+        # remembered as a translation other segments can reuse.
+        if memo is not None:
+            memo.put(
+                segment.source_text,
+                {
+                    "target_text": result.text,
+                    "model_used": result.model,
+                    "flags": flags,
+                },
+            )
+
+
+def _finish_segment(
+    segment: Segment,
+    *,
+    target_text: str | None,
+    model_used: str,
+    cost: int,
+    qa_cost: int,
+    flags: list[QAFlag],
+    extra_metadata: dict | None = None,
+) -> None:
+    """Write a finished translation onto the segment row.
+
+    Shared by the translated, skipped and deduplicated paths so all three
+    agree on how status is derived from flags and how metadata is merged.
+    """
+    segment.target_text = target_text
+    segment.model_used = model_used
+    segment.cost = cost
+    segment.qa_cost = qa_cost
+
+    segment.qa_flags = {
+        "flags": [
+            {"agent": f.agent, "severity": f.severity, "message": f.message}
+            for f in flags
+        ],
+        "has_errors": any(f.severity == "error" for f in flags),
+        "has_warnings": any(f.severity == "warning" for f in flags),
+    }
+
+    metadata = dict(segment.metadata_ or {})
+    metadata.update(extra_metadata or {})
+    segment.metadata_ = metadata
+
+    if flags and any(f.severity in ("error", "warning") for f in flags):
+        segment.status = "qa_flagged"
+    else:
+        segment.status = "translated"

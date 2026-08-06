@@ -53,6 +53,19 @@ class Settings(BaseSettings):
     # per-pair false-positive rates are measured with the eval harness.
     escalation_enabled: bool = False
 
+    # Send `reasoning: {enabled: false}` on OpenRouter calls.
+    #
+    # Measured on qwen3.7-plus translating one short sentence: 100 of 102
+    # completion tokens were reasoning, and reasoning bills at the completion
+    # rate, which is 4x the prompt rate on that model. Disabling it took the
+    # call from $0.00014144 to $0.0000192 - 7.4x cheaper.
+    #
+    # Defaults to True (reasoning left ON) on purpose: every per-pair model
+    # score in services/shared/models.py was measured with reasoning enabled,
+    # so turning it off globally would invalidate the routing table until the
+    # eval harness is re-run. Flip it once that comparison exists.
+    reasoning_enabled: bool = True
+
     # Required to list every project. Unset means the listing endpoint is
     # disabled, which is the safe default: without it, reading a project needs
     # its id, and ids are not enumerable.

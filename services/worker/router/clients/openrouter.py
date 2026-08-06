@@ -15,6 +15,34 @@ from services.shared.models import (
 OPENROUTER_BASE_URL = OPENROUTER_CHAT_URL.rsplit("/chat/completions", 1)[0]
 
 
+def _cacheable_system_message(system_prompt: str) -> dict:
+    """System message marked as a prompt-cache breakpoint.
+
+    Verified against OpenRouter rather than assumed:
+
+    - Qwen does NOT cache implicitly. A 1701-token system prompt sent twice as
+      a plain string reported cached_tokens 0 both times and identical cost.
+      With this breakpoint the second call read 1684 cached tokens and cost
+      8.1x less. gpt-5.6-terra caches automatically, and the marker is
+      harmless there.
+    - Below roughly 1k tokens nothing caches: a 229-token prefix reported
+      cache_write_tokens 0 as well as cached_tokens 0, so no write premium is
+      charged for marking a prompt that turns out to be too short. That is why
+      this is applied unconditionally instead of guarded by a length check
+      whose threshold is a provider detail we would have to track.
+    """
+    return {
+        "role": "system",
+        "content": [
+            {
+                "type": "text",
+                "text": system_prompt,
+                "cache_control": {"type": "ephemeral"},
+            }
+        ],
+    }
+
+
 @dataclass
 class OpenRouterResponse:
     text: str
@@ -48,18 +76,18 @@ class OpenRouterClient:
         last_error = None
         for attempt in range(max_retries + 1):
             try:
-                response = self.client.post(
-                    "/chat/completions",
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": 0.3,
-                        "max_tokens": 2048,
-                    },
-                )
+                payload: dict = {
+                    "model": model,
+                    "messages": [
+                        _cacheable_system_message(system_prompt),
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.3,
+                    "max_tokens": 2048,
+                }
+                if not settings.reasoning_enabled:
+                    payload["reasoning"] = {"enabled": False}
+                response = self.client.post("/chat/completions", json=payload)
                 response.raise_for_status()
                 data = response.json()
                 choice = data["choices"][0]
@@ -75,11 +103,22 @@ class OpenRouterClient:
                     )
                 usage = data.get("usage", {})
 
-                # Approximate cost; production should use model pricing
-                cost = self._estimate_cost(
-                    model,
-                    usage.get("prompt_tokens", 0),
-                    usage.get("completion_tokens", 0),
+                # Prefer the cost OpenRouter actually billed. The local
+                # estimate multiplies prompt_tokens by the full input rate,
+                # which over-states a cached call by up to 10x now that the
+                # system prompt carries a cache breakpoint - cached tokens are
+                # still counted in prompt_tokens but billed at the read rate.
+                # The estimate remains the fallback for responses without a
+                # usage.cost field, and for the stub clients used in tests.
+                reported = usage.get("cost")
+                cost = (
+                    float(reported)
+                    if isinstance(reported, (int, float))
+                    else self._estimate_cost(
+                        model,
+                        usage.get("prompt_tokens", 0),
+                        usage.get("completion_tokens", 0),
+                    )
                 )
 
                 return OpenRouterResponse(
