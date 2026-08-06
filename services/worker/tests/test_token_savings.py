@@ -148,3 +148,93 @@ def test_system_message_carries_a_cache_breakpoint():
     block = message["content"][0]
     assert block["text"] == "some system prompt"
     assert block["cache_control"] == {"type": "ephemeral"}
+
+
+# --- batched judge ------------------------------------------------------------
+
+
+def test_batch_judge_makes_one_call_for_many_segments():
+    """The judge's 280 fixed tokens are the bulk of per-segment boilerplate.
+    Sending them once per batch is the entire saving."""
+    client = _StubClient(
+        "\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 6))
+    )
+    agent = CombinedJudgeAgent(client=client)
+    results = agent.check_batch([("s", "t")] * 5, "el", "zh")
+    assert client.calls == 1
+    assert results == [[], [], [], [], []]
+
+
+def test_batch_judge_sends_the_rules_once_not_per_segment():
+    client = _StubClient(
+        "\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 4))
+    )
+    CombinedJudgeAgent(client=client).check_batch([("s", "t")] * 3, "el", "zh")
+    assert client.prompts[0].count("NOT fabrication") == 1
+
+
+def test_batch_judge_matches_verdicts_by_marker_not_position():
+    """A reordered reply must not attach one segment's verdict to another."""
+    client = _StubClient(
+        "[2] FABRICATION: YES | FLUENCY: GOOD\n[1] FABRICATION: NO | FLUENCY: GOOD"
+    )
+    results = CombinedJudgeAgent(client=client).check_batch(
+        [("a", "a"), ("b", "b")], "el", "zh"
+    )
+    assert results[0] == []
+    assert [f.agent for f in results[1]] == ["hallucination"]
+
+
+def test_batch_judge_falls_back_for_items_the_model_skipped():
+    """A short reply must cost one extra call per missing item, not silently
+    pass unjudged segments."""
+
+    class _Partial:
+        def __init__(self):
+            self.calls = 0
+
+        def translate(self, model, system_prompt, user_prompt, **kwargs):
+            self.calls += 1
+            reply = (
+                "[1] FABRICATION: NO | FLUENCY: GOOD"
+                if self.calls == 1
+                else "FABRICATION: NO\nFLUENCY: POOR"
+            )
+
+            class _R:
+                text = reply
+                cost_usd = 0.0
+
+            return _R()
+
+    client = _Partial()
+    results = CombinedJudgeAgent(client=client).check_batch(
+        [("a", "a"), ("b", "b")], "el", "zh"
+    )
+    assert client.calls == 2, "the unanswered item must be re-judged individually"
+    assert results[0] == []
+    assert [f.agent for f in results[1]] == ["fluency"]
+
+
+def test_batch_judge_falls_back_when_the_whole_call_fails():
+    class _Boom:
+        def __init__(self):
+            self.calls = 0
+
+        def translate(self, **kwargs):
+            self.calls += 1
+            raise RuntimeError("provider down")
+
+    client = _Boom()
+    results = CombinedJudgeAgent(client=client).check_batch([("a", "a")] * 2, "el", "zh")
+    assert client.calls == 3
+    assert all(f.severity == "info" for flags in results for f in flags)
+
+
+def test_batch_judge_handles_empty_targets_without_calling_the_model():
+    client = _StubClient("[1] FABRICATION: NO | FLUENCY: GOOD")
+    results = CombinedJudgeAgent(client=client).check_batch(
+        [("a", ""), ("b", "translated")], "el", "zh"
+    )
+    assert results[0][0].severity == "error"
+    assert client.prompts[0].count("[1]") >= 1

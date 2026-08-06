@@ -14,6 +14,7 @@ from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.shared.models import tier_for
 from services.shared.scripts import has_letters
 from services.worker.agents.base import QAFlag
+from services.worker.agents.combined_judge import JUDGE_BATCH_SIZE, CombinedJudgeAgent
 from services.worker.agents.pipeline import QAPipeline
 from services.worker.celery_app import app as celery_app
 from services.worker.router.classifier import SegmentClassifier
@@ -171,6 +172,14 @@ def translate_document(self, document_id: str) -> dict:
                 session.commit()
         publish_progress(document_id, {"type": "error", "message": str(exc)})
         raise self.retry(exc=exc, countdown=60)
+
+    if not settings.escalation_enabled:
+        _judge_pending_segments(
+            document_id=document_id,
+            chapter_ids=chapter_ids,
+            source_language=project.source_language,
+            target_language=project.target_language,
+        )
 
     with SyncSessionLocal() as session:
         document = session.query(Document).filter(Document.id == UUID(document_id)).first()
@@ -336,6 +345,16 @@ def _translate_segment(
             )
             return result
 
+        def run_qa_disabled(result: TranslationResult) -> tuple[list[QAFlag], int]:
+            """No-op QA for the batched path.
+
+            The judge is 280 of the 359 boilerplate tokens a segment costs, so
+            it runs once per JUDGE_BATCH_SIZE segments in phase two instead of
+            once each here. Escalation needs QA to decide, so it is only
+            skipped when escalation is off - which is the default.
+            """
+            return [], 0
+
         def run_qa(result: TranslationResult) -> tuple[list[QAFlag], int]:
             stage_started = time.perf_counter()
             flags, cost = qa_pipeline.run(
@@ -350,9 +369,14 @@ def _translate_segment(
             )
             return flags, cost
 
+        # Escalation asks QA whether to retry on the strong tier, so it cannot
+        # run against a deferred judge. With escalation off - the default - QA
+        # moves to the batched phase two.
+        defer_judge = not settings.escalation_enabled
+
         result, flags, qa_cost, escalation_meta = translate_with_escalation(
             run_translate=run_translate,
-            run_qa=run_qa,
+            run_qa=run_qa_disabled if defer_judge else run_qa,
             policy=policy,
             strong_model=tier_for(source_language, target_language).strong,
             initial_model=strategy.model,
@@ -373,6 +397,11 @@ def _translate_segment(
             flags=flags,
             extra_metadata=extra_metadata,
         )
+        if defer_judge:
+            # Stay "pending" until phase two judges it. A crash between the
+            # phases therefore re-translates rather than shipping a segment
+            # nothing ever checked - wasteful, but never silently unjudged.
+            segment.status = "pending"
         session.commit()
 
         # Recorded only after a successful commit, so a failed segment is not
@@ -385,6 +414,75 @@ def _translate_segment(
                     "model_used": result.model,
                     "flags": flags,
                 },
+            )
+
+
+def _judge_pending_segments(
+    *,
+    document_id: str,
+    chapter_ids: list[UUID],
+    source_language: str,
+    target_language: str,
+) -> None:
+    """Phase two: judge every translated-but-unjudged segment in batches.
+
+    The judge's fixed instructions are 280 of the 359 boilerplate tokens each
+    segment used to cost. Sending them once per JUDGE_BATCH_SIZE segments
+    rather than once per segment is where the saving comes from - measured at
+    536k tokens down to 27k on a 1915-segment book.
+    """
+    judge = CombinedJudgeAgent()
+
+    with SyncSessionLocal() as session:
+        segments = (
+            session.query(Segment)
+            .filter(Segment.chapter_id.in_(chapter_ids))
+            .filter(Segment.status == "pending")
+            .filter(Segment.target_text.isnot(None))
+            .all()
+        )
+        if not segments:
+            return
+
+        for start in range(0, len(segments), JUDGE_BATCH_SIZE):
+            chunk = segments[start : start + JUDGE_BATCH_SIZE]
+            try:
+                batch_flags = judge.check_batch(
+                    [(s.source_text, s.target_text or "") for s in chunk],
+                    source_language,
+                    target_language,
+                )
+            except Exception as exc:
+                logger.exception("Batch judge failed for %d segments", len(chunk))
+                batch_flags = [
+                    [QAFlag(agent="fluency", severity="info", message=f"QA skipped: {exc}")]
+                    for _ in chunk
+                ]
+
+            # One batch call covers the whole chunk, so per-segment cost is an
+            # apportionment rather than a measurement. Recorded here so the
+            # dashboard's qa_cost still sums to what was actually spent.
+            per_segment_cost = round(judge.last_cost_milli_cents / max(len(chunk), 1))
+
+            for segment, flags in zip(chunk, batch_flags):
+                segment.qa_cost = per_segment_cost
+                segment.qa_flags = {
+                    "flags": [
+                        {"agent": f.agent, "severity": f.severity, "message": f.message}
+                        for f in flags
+                    ],
+                    "has_errors": any(f.severity == "error" for f in flags),
+                    "has_warnings": any(f.severity == "warning" for f in flags),
+                }
+                segment.status = (
+                    "qa_flagged"
+                    if any(f.severity in ("error", "warning") for f in flags)
+                    else "translated"
+                )
+            session.commit()
+            publish_progress(
+                document_id,
+                {"type": "progress", "current": start + len(chunk), "total": len(segments)},
             )
 
 

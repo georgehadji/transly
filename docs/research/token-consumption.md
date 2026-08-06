@@ -12,8 +12,8 @@ prompt, real billed cost instead of a local estimate, and a
 
 Measured effect on the Romanian memoir: **6468 -> 3820 LLM calls, 41% fewer.**
 
-NOT implemented: batching several segments per call. Section 2 explains why
-the measurement withdrew that recommendation.
+Batching: the JUDGE is batched (section 3b), translation is not. Section 2
+explains why translation batching stayed withdrawn even after DeepL died.
 
 Baseline corpus: the Romanian memoir (`Gheorghe Andreica - Marturii.pdf`),
 120 pages, parsed and segmented by the project's own `PdfParser` + `Segmenter`.
@@ -144,6 +144,37 @@ over all segments gave 123 (5%); counting them over segments that survive the
 no-letters skip gives **5**. Nearly every duplicate was itself a page number,
 so section 2b had already removed it. The memo stays because it is a
 dictionary and costs nothing, but it is not the 5% win it first appeared.
+
+## 3b. Batch the judge (implemented)
+
+Once DeepL was gone for good, every segment reached a model and the numbers
+were re-taken on the same book, counting only segments that survive the
+no-letters skip:
+
+    segments reaching an LLM        1915
+    boilerplate  687,485 tokens  vs  content ~117,000     ~6:1
+    median segment                  68 chars
+
+Of the 359 boilerplate tokens a segment costs, 280 are the judge's fixed
+rules. Emitting them once per JUDGE_BATCH_SIZE (20) segments instead of once
+each takes that from 536k tokens to 27k on this book.
+
+`CombinedJudgeAgent.check_batch` numbers each pair and matches verdicts back
+by their `[n]` marker rather than by line position, so a reordered or short
+reply cannot attach one segment's verdict to another. Any item the model does
+not answer is re-judged individually - a partial batch costs one extra call
+per missing item instead of silently passing segments nothing checked.
+
+Live check on el->zh, four pairs with one deliberate fabrication: correct
+verdicts, and 20 milli-cents against 40 for the same four judged singly.
+
+Two consequences worth knowing:
+
+- QA moved to a second phase, so `_translate_segment` leaves a segment
+  `pending` until it is judged. A crash between the phases re-translates
+  rather than shipping something unjudged.
+- Batching is skipped entirely when `ESCALATION_ENABLED` is on, because
+  escalation needs each segment's QA verdict to decide whether to retry.
 
 ## 3. Merge or gate the QA judges
 
