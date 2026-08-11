@@ -1,4 +1,9 @@
-"""SQLAlchemy database models."""
+"""SQLAlchemy ORM models.
+
+Shared kernel, not model-routing config - services/shared/models.py holds
+LLM model ids/pricing/routing, an unrelated concern that happens to share a
+word. Named models_db.py to keep the two apart.
+"""
 
 import uuid
 from datetime import datetime, timezone
@@ -7,7 +12,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 
-from services.api.database import Base
+from services.shared.db import Base
 
 
 def now_utc() -> datetime:

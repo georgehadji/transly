@@ -1,4 +1,12 @@
-"""Database connection and session management."""
+"""Database connection and session management.
+
+Shared kernel: both services/api and services/worker read/write the same
+Postgres schema, so Base and the engines live here rather than under
+services/api. This does not give the worker a network boundary onto the
+API's data - that would be a larger, separately justified change - it just
+removes the directionality where the worker imported services.api's
+internals directly.
+"""
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine

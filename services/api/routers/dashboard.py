@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import require_project_key
 from services.api.crud import get_project
-from services.api.database import get_db
-from services.api.models import (
+from services.shared.db import get_db
+from services.shared.models_db import (
     Chapter,
     Document,
     GlossaryEntry,

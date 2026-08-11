@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from services.api.config import settings
-from services.api.database import SyncSessionLocal
-from services.api.models import Chapter, Document, GlossaryEntry, Project, Segment
+from services.shared.db import SyncSessionLocal
+from services.shared.models_db import Chapter, Document, GlossaryEntry, Project, Segment
 from services.api.progress import publish_progress
 from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.shared.models import tier_for

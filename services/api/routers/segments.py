@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import security, verify_project_key
 from services.api.crud import get_document
-from services.api.database import SyncSessionLocal, get_db
-from services.api.models import Chapter, Segment, SegmentFeedback
+from services.shared.db import SyncSessionLocal, get_db
+from services.shared.models_db import Chapter, Segment, SegmentFeedback
 from services.shared.schemas import SegmentStatus
 from services.worker.translation_memory import TranslationMemory
 

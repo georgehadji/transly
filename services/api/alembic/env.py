@@ -4,8 +4,8 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from services.api.config import settings
-from services.api.database import Base
-from services.api.models import (  # noqa: F401
+from services.shared.db import Base
+from services.shared.models_db import (  # noqa: F401
     Chapter,
     Document,
     GlossaryEntry,

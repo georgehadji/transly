@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from services.api import progress
 from services.api.config import settings
-from services.api.database import AsyncSessionLocal, engine
+from services.shared.db import AsyncSessionLocal, engine
 from services.api.middleware import (
     RateLimitMiddleware,
     RequestLoggingMiddleware,

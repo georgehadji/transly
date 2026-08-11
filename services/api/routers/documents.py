@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.api.auth import require_project_key
 from services.api.config import settings
 from services.api.crud import create_document, get_document, get_project, list_documents
-from services.api.database import SyncSessionLocal, get_db
-from services.api.models import Document
+from services.shared.db import SyncSessionLocal, get_db
+from services.shared.models_db import Document
 from services.worker.celery_app import app as celery_app
 from services.worker.exporters.docx_exporter import DocxExporter
 

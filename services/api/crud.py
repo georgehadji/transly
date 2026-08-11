@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from services.api.models import Document, GlossaryEntry, Project
+from services.shared.models_db import Document, GlossaryEntry, Project
 from services.shared.schemas import GlossaryEntryCreate, ProjectCreate
 
 

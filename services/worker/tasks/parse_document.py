@@ -2,11 +2,11 @@
 
 from uuid import UUID
 
-from services.api.database import SyncSessionLocal
-from services.api.models import Chapter as ChapterModel
-from services.api.models import Document
-from services.api.models import Project as ProjectModel
-from services.api.models import Segment as SegmentModel
+from services.shared.db import SyncSessionLocal
+from services.shared.models_db import Chapter as ChapterModel
+from services.shared.models_db import Document
+from services.shared.models_db import Project as ProjectModel
+from services.shared.models_db import Segment as SegmentModel
 from services.api.progress import publish_progress
 from services.worker.celery_app import app as celery_app
 from services.worker.parsers.base import normalize_romanian_diacritics

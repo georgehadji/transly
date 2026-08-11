@@ -6,7 +6,7 @@ from uuid import UUID
 from docx import Document as DocxDocument
 from sqlalchemy.orm import Session
 
-from services.api.models import Chapter, Document, Segment
+from services.shared.models_db import Chapter, Document, Segment
 
 
 class DocxExporter:

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.api.auth import verify_project_key
 from services.api.config import settings
 from services.api.crud import get_document
-from services.api.database import get_db
+from services.shared.db import get_db
 
 router = APIRouter(prefix="/documents/{document_id}/progress", tags=["progress"])
 

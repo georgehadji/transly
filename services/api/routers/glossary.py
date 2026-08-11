@@ -13,7 +13,7 @@ from services.api.crud import (
     get_project,
     list_glossary_entries,
 )
-from services.api.database import get_db
+from services.shared.db import get_db
 from services.shared.schemas import GlossaryEntryCreate, GlossaryEntryResponse
 
 router = APIRouter(

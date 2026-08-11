@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 
 from services.api.auth import require_project_key, security
-from services.api.database import get_db
+from services.shared.db import get_db
 from services.api.main import app
 from services.api.progress import verify_progress_auth
 from services.api.routers.segments import require_project_key_for_document

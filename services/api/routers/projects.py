@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import derive_project_key, require_admin_key
 from services.api.crud import create_project, get_project, list_projects
-from services.api.database import get_db
+from services.shared.db import get_db
 from services.shared.schemas import ProjectCreate, ProjectResponse
 
 router = APIRouter(prefix="/projects", tags=["projects"])
