@@ -38,6 +38,7 @@ class SegmentStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     LOCKED = "locked"
+    FAILED = "failed"
 
 
 class ProjectCreate(BaseModel):

@@ -118,3 +118,26 @@ def test_default_tier_matches_the_global_constants():
         cheap=models.TRANSLATION_MODEL_CHEAP,
         strong=models.TRANSLATION_MODEL_STRONG,
     )
+
+
+def test_segment_status_enum_matches_the_ts_schema():
+    """A status value added to one side and not the other is exactly how the
+    'failed' status shipped in schemas.py before this test existed - correct
+    in the DB, absent from the enum meant to describe it."""
+    from services.shared.schemas import SegmentStatus
+
+    ts_path = (
+        SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
+    )
+    ts_source = ts_path.read_text(encoding="utf-8")
+    match = re.search(
+        r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)", ts_source, re.DOTALL
+    )
+    assert match, "segmentStatusSchema not found in project.ts"
+    ts_values = set(re.findall(r'"(\w+)"', match.group(1)))
+
+    py_values = {member.value for member in SegmentStatus}
+    assert py_values == ts_values, (
+        f"SegmentStatus (Python) vs segmentStatusSchema (TS) disagree: "
+        f"python-only={py_values - ts_values}, ts-only={ts_values - py_values}"
+    )

@@ -55,6 +55,7 @@ export const segmentStatusSchema = z.enum([
   "approved",
   "rejected",
   "locked",
+  "failed",
 ]);
 
 export const glossaryEntryCreateSchema = z.object({
