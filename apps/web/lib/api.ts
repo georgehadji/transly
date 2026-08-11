@@ -1,10 +1,25 @@
 import {
+  DashboardResponse,
+  DocumentResponse,
   GlossaryEntryCreate,
   GlossaryEntryResponse,
+  ProgressEvent,
   ProjectCreate,
   ProjectResponse,
+  SegmentResponse,
 } from "@transly/shared";
 import { getKnownProjectIds, getProjectKey } from "./auth";
+
+// Re-exported so existing `from "@/lib/api"` imports keep working now that
+// these types live in @transly/shared alongside the project/glossary types.
+export type {
+  DashboardResponse,
+  DocumentResponse,
+  ProgressEvent,
+  QaFlag,
+  QaFlags,
+  SegmentResponse,
+} from "@transly/shared";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -57,16 +72,6 @@ export async function createProject(data: ProjectCreate): Promise<ProjectRespons
 
 export async function getProject(id: string): Promise<ProjectResponse> {
   return fetchJson<ProjectResponse>(`/projects/${id}`);
-}
-
-export interface DocumentResponse {
-  id: string;
-  project_id: string;
-  filename: string;
-  status: string;
-  metadata: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
 }
 
 export async function listDocuments(projectId: string): Promise<DocumentResponse[]> {
@@ -126,29 +131,6 @@ export async function translateDocument(
   );
 }
 
-export interface QaFlag {
-  agent: string;
-  severity: "error" | "warning" | "info";
-  message: string;
-}
-
-export interface QaFlags {
-  flags: QaFlag[];
-  has_errors?: boolean;
-  has_warnings?: boolean;
-}
-
-export interface SegmentResponse {
-  id: string;
-  chapter_id: string;
-  source_text: string;
-  target_text: string | null;
-  status: string;
-  index: number;
-  model_used: string | null;
-  qa_flags: QaFlags | null;
-}
-
 export async function listSegments(
   projectId: string,
   documentId: string
@@ -196,14 +178,6 @@ export async function exportDocument(
   return response.blob();
 }
 
-export interface ProgressEvent {
-  type: "connected" | "status" | "progress" | "error";
-  status?: string;
-  current?: number;
-  total?: number;
-  message?: string;
-}
-
 export function subscribeToProgress(
   projectId: string,
   documentId: string,
@@ -241,30 +215,6 @@ export async function getDashboard(projectId: string): Promise<DashboardResponse
     undefined,
     projectId
   );
-}
-
-export interface DashboardResponse {
-  project_id: string;
-  total_segments: number;
-  segments_by_status: Record<string, number>;
-  total_cost_milli_cents: number;
-  total_qa_cost_milli_cents: number;
-  cost_by_model: Record<string, number>;
-  qa_flags_by_severity: Record<string, number>;
-  qa_flags_by_agent: Record<string, number>;
-  model_performance: Record<string, Record<string, number>>;
-  documents: Array<{
-    id: string;
-    filename: string;
-    status: string;
-    segment_count: number;
-  }>;
-  terminology_variance: Array<{
-    source_term: string;
-    target_term: string;
-    total_segments: number;
-    renderings: Record<string, number>;
-  }>;
 }
 
 export async function listGlossary(

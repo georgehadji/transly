@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from uuid import UUID
 
 from services.api.config import settings
@@ -17,7 +18,7 @@ from services.worker.agents.base import QAFlag
 from services.worker.agents.combined_judge import JUDGE_BATCH_SIZE, CombinedJudgeAgent
 from services.worker.agents.pipeline import QAPipeline
 from services.worker.celery_app import app as celery_app
-from services.worker.router.classifier import SegmentClassifier
+from services.worker.router.classifier import SegmentClassifier, TranslationStrategy
 from services.worker.router.escalation import (
     EscalateOnQaError,
     EscalationPolicy,
@@ -54,6 +55,24 @@ class TranslationMemo:
     def put(self, source_text: str, payload: dict) -> None:
         with self._lock:
             self._done.setdefault(source_text, payload)
+
+
+@dataclass(frozen=True)
+class TranslationJob:
+    """Plain data captured from the loader session before it closes.
+
+    SyncSessionLocal is not built with expire_on_commit=False, so any ORM
+    object read after its session closes - project, document - risks
+    DetachedInstanceError the moment something upstream adds a commit. Every
+    downstream reader takes this instead of the ORM rows.
+    """
+
+    document_id: str
+    project_id: UUID
+    source_language: str
+    target_language: str
+    glossary_terms: list[dict]
+    chapter_ids: list[UUID]
 
 
 @celery_app.task(bind=True, max_retries=3)
@@ -118,6 +137,15 @@ def translate_document(self, document_id: str) -> dict:
                     "status": "reviewing",
                     "segments_translated": 0,
                 }
+
+            job = TranslationJob(
+                document_id=document_id,
+                project_id=project.id,
+                source_language=project.source_language,
+                target_language=project.target_language,
+                glossary_terms=glossary_terms,
+                chapter_ids=chapter_ids,
+            )
         except Exception as exc:
             document.status = "failed"
             session.commit()
@@ -134,10 +162,10 @@ def translate_document(self, document_id: str) -> dict:
                 executor.submit(
                     _translate_segment,
                     segment_id=segment.id,
-                    project_id=project.id,
-                    source_language=project.source_language,
-                    target_language=project.target_language,
-                    glossary_terms=glossary_terms,
+                    project_id=job.project_id,
+                    source_language=job.source_language,
+                    target_language=job.target_language,
+                    glossary_terms=job.glossary_terms,
                     classifier=classifier,
                     gateway=gateway,
                     qa_pipeline=qa_pipeline,
@@ -178,10 +206,10 @@ def translate_document(self, document_id: str) -> dict:
 
     if not settings.escalation_enabled:
         _judge_pending_segments(
-            document_id=document_id,
-            chapter_ids=chapter_ids,
-            source_language=project.source_language,
-            target_language=project.target_language,
+            document_id=job.document_id,
+            chapter_ids=job.chapter_ids,
+            source_language=job.source_language,
+            target_language=job.target_language,
         )
 
     with SyncSessionLocal() as session:
@@ -240,6 +268,200 @@ def translate_with_escalation(
     return result, flags, qa_cost, meta
 
 
+def _try_shortcut(
+    segment: Segment, memo: "TranslationMemo | None"
+) -> bool:
+    """Handle the no-letters and exact-duplicate fast paths.
+
+    Returns True if the segment was fully handled (caller should commit and
+    return) or False if it still needs the full plan/translate/QA pipeline.
+    """
+    # Nothing with a letter in it needs a model. On the Romanian memoir
+    # 241 of 2156 segments (11%) are page numbers, rule lines or a lone
+    # full stop, and each was costing an embedding, a rerank, a
+    # translation and two judge calls to hand back the digits it was
+    # given. The QA agents then flagged the result, because a bare "2"
+    # has no counterpart to check against.
+    if not has_letters(segment.source_text):
+        _finish_segment(
+            segment,
+            target_text=segment.source_text,
+            model_used="skipped:no-letters",
+            cost=0,
+            qa_cost=0,
+            flags=[],
+            extra_metadata={"skipped": "no-letters"},
+        )
+        return True
+
+    # Exact duplicate already translated in this run: reuse it rather than
+    # paying for the same string twice. Cost is recorded as zero because
+    # this segment did not spend anything; the first occurrence carries it.
+    cached = memo.get(segment.source_text) if memo else None
+    if cached:
+        _finish_segment(
+            segment,
+            target_text=cached["target_text"],
+            model_used=cached["model_used"],
+            cost=0,
+            qa_cost=0,
+            flags=cached["flags"],
+            extra_metadata={"deduplicated": True},
+        )
+        return True
+
+    return False
+
+
+@dataclass(frozen=True)
+class SegmentPlan:
+    strategy: TranslationStrategy
+    tm_examples: list[dict]
+    timings: dict[str, float]
+
+
+def _plan_segment(
+    tm: TranslationMemory,
+    project_id: UUID,
+    segment: Segment,
+    source_language: str,
+    target_language: str,
+    classifier: SegmentClassifier,
+) -> SegmentPlan:
+    """TM search, routing decision, and reranked few-shot examples.
+
+    D2: each stage's elapsed milliseconds land in Segment.metadata_ so which
+    of the ~5 round trips dominates a document is answerable without grepping
+    worker logs by hand.
+    """
+    timings: dict[str, float] = {}
+
+    started = time.perf_counter()
+    tm_candidates = tm.search(project_id, segment.source_text, top_k=4)
+    timings["embed"] = round((time.perf_counter() - started) * 1000, 1)
+
+    # A3: the closest approved match is a routing input - a nearly solved
+    # segment goes to the cheap tier regardless of complexity.
+    tm_distance = min((c["distance"] for c in tm_candidates), default=None)
+
+    strategy = classifier.classify(
+        segment.source_text,
+        source_language,
+        target_language,
+        tm_distance=tm_distance,
+    )
+
+    started = time.perf_counter()
+    tm_examples = tm.rerank(segment.source_text, tm_candidates, top_n=2)
+    timings["rerank"] = round((time.perf_counter() - started) * 1000, 1)
+
+    return SegmentPlan(strategy=strategy, tm_examples=tm_examples, timings=timings)
+
+
+def _execute_and_persist(
+    segment: Segment,
+    plan: SegmentPlan,
+    source_language: str,
+    target_language: str,
+    glossary_terms: list[dict],
+    policy: EscalationPolicy,
+    gateway: TranslationGateway,
+    qa_pipeline: QAPipeline,
+    memo: "TranslationMemo | None",
+) -> None:
+    """Translate, QA, escalate if warranted, and write the result."""
+    timings = plan.timings
+
+    # A2: translate -> QA -> escalate on QA error -> QA again. Each stage is
+    # timed inside the closures so the QA round trips are not folded into
+    # "translate" when escalation fires.
+    def run_translate(model: str) -> TranslationResult:
+        stage_started = time.perf_counter()
+        result = gateway.translate(
+            source_text=segment.source_text,
+            source_lang=source_language,
+            target_lang=target_language,
+            provider=plan.strategy.provider,
+            model=model,
+            glossary_terms=glossary_terms,
+            tm_examples=plan.tm_examples,
+        )
+        timings["translate"] = (
+            timings.get("translate", 0.0) + (time.perf_counter() - stage_started) * 1000
+        )
+        return result
+
+    def run_qa_disabled(result: TranslationResult) -> tuple[list[QAFlag], int]:
+        """No-op QA for the batched path.
+
+        The judge is 280 of the 359 boilerplate tokens a segment costs, so it
+        runs once per JUDGE_BATCH_SIZE segments in phase two instead of once
+        each here. Escalation needs QA to decide, so it is only skipped when
+        escalation is off - which is the default.
+        """
+        return [], 0
+
+    def run_qa(result: TranslationResult) -> tuple[list[QAFlag], int]:
+        stage_started = time.perf_counter()
+        flags, cost = qa_pipeline.run(
+            segment.source_text,
+            result.text or "",
+            source_language,
+            target_language,
+            glossary=glossary_terms,
+        )
+        timings["qa"] = (
+            timings.get("qa", 0.0) + (time.perf_counter() - stage_started) * 1000
+        )
+        return flags, cost
+
+    # Escalation asks QA whether to retry on the strong tier, so it cannot run
+    # against a deferred judge. With escalation off - the default - QA moves
+    # to the batched phase two.
+    defer_judge = not settings.escalation_enabled
+
+    result, flags, qa_cost, escalation_meta = translate_with_escalation(
+        run_translate=run_translate,
+        run_qa=run_qa_disabled if defer_judge else run_qa,
+        policy=policy,
+        strong_model=tier_for(source_language, target_language).strong,
+        initial_model=plan.strategy.model,
+    )
+    timings = {key: round(value, 1) for key, value in timings.items()}
+
+    extra_metadata: dict = {"timings_ms": timings}
+    if escalation_meta["escalated"]:
+        extra_metadata["escalated"] = True
+        extra_metadata["models_used"] = escalation_meta["models_used"]
+
+    _finish_segment(
+        segment,
+        target_text=result.text,
+        model_used=result.model,
+        cost=result.cost,
+        qa_cost=qa_cost,
+        flags=flags,
+        extra_metadata=extra_metadata,
+    )
+    if defer_judge:
+        # Stay "pending" until phase two judges it. A crash between the
+        # phases therefore re-translates rather than shipping a segment
+        # nothing ever checked - wasteful, but never silently unjudged.
+        segment.status = "pending"
+
+    # Recorded only after the caller commits, so a failed segment is not
+    # remembered as a translation other segments can reuse.
+    if memo is not None:
+        memo.put(
+            segment.source_text,
+            {
+                "target_text": result.text,
+                "model_used": result.model,
+                "flags": flags,
+            },
+        )
+
+
 def _translate_segment(
     segment_id: UUID,
     project_id: UUID,
@@ -261,163 +483,42 @@ def _translate_segment(
         if not segment or segment.status != "pending":
             return
 
-        # Nothing with a letter in it needs a model. On the Romanian memoir
-        # 241 of 2156 segments (11%) are page numbers, rule lines or a lone
-        # full stop, and each was costing an embedding, a rerank, a
-        # translation and two judge calls to hand back the digits it was
-        # given. The QA agents then flagged the result, because a bare "2"
-        # has no counterpart to check against.
-        if not has_letters(segment.source_text):
-            _finish_segment(
-                segment,
-                target_text=segment.source_text,
-                model_used="skipped:no-letters",
-                cost=0,
-                qa_cost=0,
-                flags=[],
-                extra_metadata={"skipped": "no-letters"},
-            )
+        if _try_shortcut(segment, memo):
             session.commit()
             return
 
-        # Exact duplicate already translated in this run: reuse it rather than
-        # paying for the same string twice. Cost is recorded as zero because
-        # this segment did not spend anything; the first occurrence carries it.
-        cached = memo.get(segment.source_text) if memo else None
-        if cached:
-            _finish_segment(
-                segment,
-                target_text=cached["target_text"],
-                model_used=cached["model_used"],
-                cost=0,
-                qa_cost=0,
-                flags=cached["flags"],
-                extra_metadata={"deduplicated": True},
-            )
-            session.commit()
-            return
-
-        # D2: each stage's elapsed milliseconds land in Segment.metadata_ so
-        # which of the ~5 round trips dominates a document is answerable
-        # without grepping worker logs by hand.
-        timings: dict[str, float] = {}
-
-        started = time.perf_counter()
-        tm_candidates = tm.search(
-            project_id,
-            segment.source_text,
-            top_k=4,
+        plan = _plan_segment(
+            tm, project_id, segment, source_language, target_language, classifier
         )
-        timings["embed"] = round((time.perf_counter() - started) * 1000, 1)
-
-        # A3: the closest approved match is a routing input - a nearly solved
-        # segment goes to the cheap tier regardless of complexity.
-        tm_distance = min(
-            (c["distance"] for c in tm_candidates),
-            default=None,
-        )
-
-        strategy = classifier.classify(
-            segment.source_text,
+        _execute_and_persist(
+            segment,
+            plan,
             source_language,
             target_language,
-            tm_distance=tm_distance,
+            glossary_terms,
+            policy,
+            gateway,
+            qa_pipeline,
+            memo,
         )
-
-        started = time.perf_counter()
-        tm_examples = tm.rerank(segment.source_text, tm_candidates, top_n=2)
-        timings["rerank"] = round((time.perf_counter() - started) * 1000, 1)
-
-        # A2: translate -> QA -> escalate on QA error -> QA again. Each stage
-        # is timed inside the closures so the QA round trips are not folded
-        # into "translate" when escalation fires.
-        def run_translate(model: str) -> TranslationResult:
-            stage_started = time.perf_counter()
-            result = gateway.translate(
-                source_text=segment.source_text,
-                source_lang=source_language,
-                target_lang=target_language,
-                provider=strategy.provider,
-                model=model,
-                glossary_terms=glossary_terms,
-                tm_examples=tm_examples,
-            )
-            timings["translate"] = (
-                timings.get("translate", 0.0)
-                + (time.perf_counter() - stage_started) * 1000
-            )
-            return result
-
-        def run_qa_disabled(result: TranslationResult) -> tuple[list[QAFlag], int]:
-            """No-op QA for the batched path.
-
-            The judge is 280 of the 359 boilerplate tokens a segment costs, so
-            it runs once per JUDGE_BATCH_SIZE segments in phase two instead of
-            once each here. Escalation needs QA to decide, so it is only
-            skipped when escalation is off - which is the default.
-            """
-            return [], 0
-
-        def run_qa(result: TranslationResult) -> tuple[list[QAFlag], int]:
-            stage_started = time.perf_counter()
-            flags, cost = qa_pipeline.run(
-                segment.source_text,
-                result.text or "",
-                source_language,
-                target_language,
-                glossary=glossary_terms,
-            )
-            timings["qa"] = (
-                timings.get("qa", 0.0) + (time.perf_counter() - stage_started) * 1000
-            )
-            return flags, cost
-
-        # Escalation asks QA whether to retry on the strong tier, so it cannot
-        # run against a deferred judge. With escalation off - the default - QA
-        # moves to the batched phase two.
-        defer_judge = not settings.escalation_enabled
-
-        result, flags, qa_cost, escalation_meta = translate_with_escalation(
-            run_translate=run_translate,
-            run_qa=run_qa_disabled if defer_judge else run_qa,
-            policy=policy,
-            strong_model=tier_for(source_language, target_language).strong,
-            initial_model=strategy.model,
-        )
-        timings = {key: round(value, 1) for key, value in timings.items()}
-
-        extra_metadata: dict = {"timings_ms": timings}
-        if escalation_meta["escalated"]:
-            extra_metadata["escalated"] = True
-            extra_metadata["models_used"] = escalation_meta["models_used"]
-
-        _finish_segment(
-            segment,
-            target_text=result.text,
-            model_used=result.model,
-            cost=result.cost,
-            qa_cost=qa_cost,
-            flags=flags,
-            extra_metadata=extra_metadata,
-        )
-        if defer_judge:
-            # Stay "pending" until phase two judges it. A crash between the
-            # phases therefore re-translates rather than shipping a segment
-            # nothing ever checked - wasteful, but never silently unjudged.
-            segment.status = "pending"
         session.commit()
 
-        # Recorded only after a successful commit, so a failed segment is not
-        # remembered as a translation other segments can reuse.
-        if memo is not None:
-            memo.put(
-                segment.source_text,
-                {
-                    "target_text": result.text,
-                    "model_used": result.model,
-                    "flags": flags,
-                },
-            )
+
+def _status_for(flags: list[QAFlag]) -> str:
+    """The one place a segment's status is derived from its QA flags."""
+    return "qa_flagged" if any(f.severity in ("error", "warning") for f in flags) else "translated"
+
+
+def _qa_flags_payload(flags: list[QAFlag]) -> dict:
+    """The one place a segment's stored qa_flags dict is built from flags."""
+    return {
+        "flags": [
+            {"agent": f.agent, "severity": f.severity, "message": f.message}
+            for f in flags
+        ],
+        "has_errors": any(f.severity == "error" for f in flags),
+        "has_warnings": any(f.severity == "warning" for f in flags),
+    }
 
 
 def _mark_segment_failed(segment_id: UUID, reason: str) -> None:
@@ -484,19 +585,8 @@ def _judge_pending_segments(
 
             for segment, flags in zip(chunk, batch_flags):
                 segment.qa_cost = per_segment_cost
-                segment.qa_flags = {
-                    "flags": [
-                        {"agent": f.agent, "severity": f.severity, "message": f.message}
-                        for f in flags
-                    ],
-                    "has_errors": any(f.severity == "error" for f in flags),
-                    "has_warnings": any(f.severity == "warning" for f in flags),
-                }
-                segment.status = (
-                    "qa_flagged"
-                    if any(f.severity in ("error", "warning") for f in flags)
-                    else "translated"
-                )
+                segment.qa_flags = _qa_flags_payload(flags)
+                segment.status = _status_for(flags)
             session.commit()
             publish_progress(
                 document_id,
@@ -524,20 +614,10 @@ def _finish_segment(
     segment.cost = cost
     segment.qa_cost = qa_cost
 
-    segment.qa_flags = {
-        "flags": [
-            {"agent": f.agent, "severity": f.severity, "message": f.message}
-            for f in flags
-        ],
-        "has_errors": any(f.severity == "error" for f in flags),
-        "has_warnings": any(f.severity == "warning" for f in flags),
-    }
+    segment.qa_flags = _qa_flags_payload(flags)
 
     metadata = dict(segment.metadata_ or {})
     metadata.update(extra_metadata or {})
     segment.metadata_ = metadata
 
-    if flags and any(f.severity in ("error", "warning") for f in flags):
-        segment.status = "qa_flagged"
-    else:
-        segment.status = "translated"
+    segment.status = _status_for(flags)

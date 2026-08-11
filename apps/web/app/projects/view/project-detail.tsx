@@ -3,14 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   exportDocument,
-  getProject,
   listDocuments,
   listSegments,
   ProgressEvent,
   subscribeToProgress,
   translateDocument,
 } from "@/lib/api";
-import { getProjectKey, setProjectKey } from "@/lib/auth";
+import { ensureProjectKeyCached } from "@/lib/projectKeyBootstrap";
 import { GlossaryEditor } from "@/app/components/glossary-editor";
 import { SegmentEditor } from "@/app/components/segment-editor";
 import { UploadForm } from "@/app/components/upload-form";
@@ -27,13 +26,7 @@ export function ProjectDetail({ projectId: id }: ProjectDetailProps) {
 
   const { data: project, isLoading: projectLoading } = useQuery({
     queryKey: ["project", id],
-    queryFn: async () => {
-      const project = await getProject(id);
-      if (project.api_key && !getProjectKey(project.id)) {
-        setProjectKey(project.id, project.api_key);
-      }
-      return project;
-    },
+    queryFn: () => ensureProjectKeyCached(id),
     enabled: !!id,
   });
 

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getDashboard, getProject, getProjects } from "@/lib/api";
-import { getProjectKey, setProjectKey } from "@/lib/auth";
+import { getDashboard, getProjects } from "@/lib/api";
+import { getProjectKey } from "@/lib/auth";
+import { ensureProjectKeyCached } from "@/lib/projectKeyBootstrap";
 import Link from "next/link";
 
 export default function DashboardPage() {
@@ -19,10 +20,7 @@ export default function DashboardPage() {
     queryFn: async () => {
       const projectId = selectedProject!;
       if (!getProjectKey(projectId)) {
-        const project = await getProject(projectId);
-        if (project.api_key) {
-          setProjectKey(projectId, project.api_key);
-        }
+        await ensureProjectKeyCached(projectId);
       }
       return getDashboard(projectId);
     },
