@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 from uuid import UUID
 
 import valkey
@@ -12,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import verify_project_key
+from services.api.config import settings
 from services.api.crud import get_document
 from services.api.database import get_db
 
@@ -23,9 +23,7 @@ _valkey_client: valkey.Valkey | None = None
 def get_valkey_client() -> valkey.Valkey:
     global _valkey_client
     if _valkey_client is None:
-        _valkey_client = valkey.from_url(
-            os.getenv("VALKEY_URL", "redis://localhost:6379/0")
-        )
+        _valkey_client = valkey.from_url(settings.valkey_url)
     return _valkey_client
 
 

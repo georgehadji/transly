@@ -87,6 +87,11 @@ export function SegmentEditor({
             {segment.target_text || "Not translated yet"}
           </p>
         )}
+        {segment.status === "failed" && (
+          <span className="mt-1 inline-block rounded bg-red-100 px-2 py-1 text-xs text-red-800">
+            Translation failed — will retry on next run
+          </span>
+        )}
       </div>
 
       {flags.length > 0 && (

@@ -1,5 +1,6 @@
 """Segment editor API routes."""
 
+import asyncio
 import logging
 from uuid import UUID
 
@@ -24,6 +25,19 @@ class SegmentUpdate(BaseModel):
         None, max_length=MAX_TARGET_TEXT_LENGTH
     )
     status: SegmentStatus | None = None
+
+
+def _add_to_translation_memory_sync(
+    *, project_id: UUID, source_text: str, target_text: str, model_used: str
+) -> None:
+    with SyncSessionLocal() as tm_session:
+        TranslationMemory(tm_session).add(
+            project_id=project_id,
+            source_text=source_text,
+            target_text=target_text,
+            model_used=model_used,
+            approved=True,
+        )
 
 
 async def require_project_key_for_document(
@@ -136,18 +150,18 @@ async def update_segment(
             db.add(feedback)
             await db.commit()
 
-    # Add approved segments to translation memory
+    # Add approved segments to translation memory. TranslationMemory.add makes
+    # an embedding API call, so it runs off the event loop - otherwise every
+    # segment approval blocks the whole API on that network round trip.
     if segment.status == "approved" and segment.target_text:
         try:
-            with SyncSessionLocal() as tm_session:
-                tm = TranslationMemory(tm_session)
-                tm.add(
-                    project_id=document.project_id,
-                    source_text=segment.source_text,
-                    target_text=segment.target_text,
-                    model_used=segment.model_used or "human",
-                    approved=True,
-                )
+            await asyncio.to_thread(
+                _add_to_translation_memory_sync,
+                project_id=document.project_id,
+                source_text=segment.source_text,
+                target_text=segment.target_text,
+                model_used=segment.model_used or "human",
+            )
         except Exception:
             logger.exception("Failed to add approved segment to translation memory")
 

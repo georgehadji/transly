@@ -1,6 +1,7 @@
 """Translation gateway with circuit breaker and provider fallback chain."""
 
 import logging
+import threading
 import time
 from dataclasses import dataclass
 
@@ -69,7 +70,14 @@ def order_models_by_health(
 
 
 class CircuitBreaker:
-    """Simple in-memory circuit breaker for a single provider."""
+    """Simple in-memory circuit breaker for a single provider.
+
+    Shared across every thread of the pool translating one document
+    (TranslationGateway is built once per document run), so all state
+    mutation - including the half-open probe flip inside can_execute - goes
+    through one lock. Un-locked, concurrent record_failure calls could race
+    on `failures` and never cross failure_threshold.
+    """
 
     def __init__(self, failure_threshold: int = 3, recovery_timeout: float = 60.0):
         self.failure_threshold = failure_threshold
@@ -77,31 +85,35 @@ class CircuitBreaker:
         self.failures = 0
         self.last_failure_time: float | None = None
         self.state = "closed"  # closed, open, half-open
+        self._lock = threading.Lock()
 
     def record_success(self) -> None:
-        self.failures = 0
-        self.state = "closed"
+        with self._lock:
+            self.failures = 0
+            self.state = "closed"
 
     def record_failure(self) -> None:
-        self.failures += 1
-        self.last_failure_time = time.monotonic()
-        if self.failures >= self.failure_threshold:
-            self.state = "open"
+        with self._lock:
+            self.failures += 1
+            self.last_failure_time = time.monotonic()
+            if self.failures >= self.failure_threshold:
+                self.state = "open"
 
     def can_execute(self) -> bool:
-        if self.state == "closed":
-            return True
-        if self.state == "open":
-            if self.last_failure_time is None:
-                return False
-            elapsed = time.monotonic() - self.last_failure_time
-            if elapsed >= self.recovery_timeout:
-                self.state = "half-open"
+        with self._lock:
+            if self.state == "closed":
                 return True
-            return False
-        # half-open: allow one probe request
-        self.state = "open"
-        return True
+            if self.state == "open":
+                if self.last_failure_time is None:
+                    return False
+                elapsed = time.monotonic() - self.last_failure_time
+                if elapsed >= self.recovery_timeout:
+                    self.state = "half-open"
+                    return True
+                return False
+            # half-open: allow one probe request
+            self.state = "open"
+            return True
 
 
 class TranslationGateway:
@@ -117,13 +129,15 @@ class TranslationGateway:
         self.deepl_breaker = CircuitBreaker()
         self.openrouter_breaker = CircuitBreaker()
         # Per-model rolling health (A4), shared across every segment of the
-        # document this gateway instance was created for.
+        # document this gateway instance was created for. Guarded by its own
+        # lock since concurrent threads both create and mutate ModelHealth
+        # entries (check-then-insert is not safe unlocked).
         self._model_health: dict[str, ModelHealth] = {}
+        self._health_lock = threading.Lock()
 
-    def _health(self, model: str) -> ModelHealth:
-        if model not in self._model_health:
-            self._model_health[model] = ModelHealth()
-        return self._model_health[model]
+    def _record_health(self, model: str, success: bool) -> None:
+        with self._health_lock:
+            self._model_health.setdefault(model, ModelHealth()).record(success)
 
     def translate(
         self,
@@ -182,7 +196,7 @@ class TranslationGateway:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                 )
-                self._health(attempt_model).record(True)
+                self._record_health(attempt_model, True)
                 self.openrouter_breaker.record_success()
                 return TranslationResult(
                     text=response.text,
@@ -193,7 +207,7 @@ class TranslationGateway:
                 )
             except Exception as exc:
                 logger.warning("OpenRouter model %s failed: %s", attempt_model, exc)
-                self._health(attempt_model).record(False)
+                self._record_health(attempt_model, False)
                 last_error = exc
 
         self.openrouter_breaker.record_failure()

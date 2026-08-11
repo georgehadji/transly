@@ -63,7 +63,7 @@ export function ProjectDetail({ projectId: id }: ProjectDetailProps) {
     });
 
     return unsubscribe;
-  }, [id, selectedDocument]);
+  }, [id, selectedDocument, refetchDocs]);
 
   const handleTranslate = async (documentId: string) => {
     await translateDocument(id, documentId);

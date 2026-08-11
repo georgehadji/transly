@@ -1,5 +1,6 @@
 """Document upload and management routes."""
 
+import asyncio
 import os
 import re
 import shutil
@@ -23,6 +24,11 @@ router = APIRouter(
     tags=["documents"],
     dependencies=[Depends(require_project_key)],
 )
+
+
+def _export_docx_sync(document_id: UUID, output_path: str) -> None:
+    with SyncSessionLocal() as session:
+        DocxExporter(session).export(document_id, output_path)
 
 
 def _sanitize_filename(filename: str) -> str:
@@ -208,9 +214,10 @@ async def export_document(
     base_name = os.path.splitext(document.filename)[0]
     output_path = os.path.join(output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx")
 
-    with SyncSessionLocal() as session:
-        exporter = DocxExporter(session)
-        exporter.export(document_id, output_path)
+    # DocxExporter is fully synchronous; run it off the event loop so a
+    # book-sized export doesn't stall every other request (including every
+    # open SSE progress stream) for the duration of the export.
+    await asyncio.to_thread(_export_docx_sync, document_id, output_path)
 
     return FileResponse(
         output_path,

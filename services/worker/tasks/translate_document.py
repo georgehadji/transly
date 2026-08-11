@@ -96,10 +96,12 @@ def translate_document(self, document_id: str) -> dict:
                 ch.id
                 for ch in session.query(Chapter).filter(Chapter.document_id == document.id).all()
             ]
+            # "failed" is included so a segment that exhausted every provider
+            # on a prior run gets one more attempt instead of being stranded.
             segments = (
                 session.query(Segment)
                 .filter(Segment.chapter_id.in_(chapter_ids))
-                .filter(Segment.status == "pending")
+                .filter(Segment.status.in_(("pending", "failed")))
                 .all()
             )
             total = len(segments)
@@ -151,6 +153,7 @@ def translate_document(self, document_id: str) -> dict:
                     completed += 1
                 except Exception as exc:
                     logger.exception("Failed to translate segment %s", segment_id)
+                    _mark_segment_failed(segment_id, str(exc))
                     publish_progress(
                         document_id,
                         {"type": "error", "message": f"Segment {segment_id}: {exc}"},
@@ -415,6 +418,21 @@ def _translate_segment(
                     "flags": flags,
                 },
             )
+
+
+def _mark_segment_failed(segment_id: UUID, reason: str) -> None:
+    """Record total provider failure so the segment is queryable instead of
+    silently stuck 'pending' forever. Still picked up by the next run's
+    pending-or-failed filter, so this does not cost the free retry."""
+    with SyncSessionLocal() as session:
+        segment = session.query(Segment).filter(Segment.id == segment_id).first()
+        if not segment:
+            return
+        segment.status = "failed"
+        metadata = dict(segment.metadata_ or {})
+        metadata["failure_reason"] = reason
+        segment.metadata_ = metadata
+        session.commit()
 
 
 def _judge_pending_segments(

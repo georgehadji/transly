@@ -1,13 +1,14 @@
 """Security and operational middleware."""
 
 import logging
-import os
 import time
 
 import valkey
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from services.api.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +35,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     @property
     def client(self) -> valkey.Valkey:
         if self._client is None:
-            self._client = valkey.from_url(
-                os.getenv("VALKEY_URL", "redis://localhost:6379/0")
-            )
+            self._client = valkey.from_url(settings.valkey_url)
         return self._client
 
     async def dispatch(self, request: Request, call_next):

@@ -197,6 +197,27 @@ def test_model_health_rolling_window_forgets_old_failures():
     assert health.success_rate == 1.0
 
 
+def test_circuit_breaker_survives_concurrent_failures():
+    """Regression: record_failure/can_execute mutate shared state unlocked
+    when 12 pool threads share one TranslationGateway per document. Without
+    the lock, concurrent increments of `failures` race and can undercount,
+    so the breaker never opens."""
+    import threading
+
+    from services.worker.router.gateway import CircuitBreaker
+
+    breaker = CircuitBreaker(failure_threshold=1000)
+    threads = [
+        threading.Thread(target=breaker.record_failure) for _ in range(200)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert breaker.failures == 200
+
+
 def test_dead_deepl_stops_being_tried_after_the_breaker_opens():
     """With the free quota spent, DeepL returns 456 forever. The breaker must
     stop asking: otherwise every segment of a 2000-segment book pays a failed
