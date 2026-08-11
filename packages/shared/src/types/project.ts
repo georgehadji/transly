@@ -13,6 +13,7 @@ export const SUPPORTED_LANGUAGES = [
   "ro",
   "fr",
   "mi",
+  "es",
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -27,6 +28,7 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   ro: "Romanian (Română)",
   fr: "French (Français)",
   mi: "Māori (Te Reo Māori)",
+  es: "Spanish (Español)",
 };
 
 export const RTL_LANGUAGES: readonly string[] = ["ar"];

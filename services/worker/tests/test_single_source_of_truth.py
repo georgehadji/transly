@@ -120,6 +120,34 @@ def test_default_tier_matches_the_global_constants():
     )
 
 
+def test_supported_languages_match_the_ts_list():
+    """Adding a language means touching Python and TS in lockstep - CLAUDE.md
+    calls this out explicitly, because a code present in only one of them
+    yields a project the UI offers and the backend rejects (or vice versa)."""
+    from services.shared.constants import LANGUAGE_LABELS, SUPPORTED_LANGUAGES
+
+    ts_path = (
+        SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
+    )
+    ts_source = ts_path.read_text(encoding="utf-8")
+
+    match = re.search(
+        r"SUPPORTED_LANGUAGES = \[(.*?)\] as const", ts_source, re.DOTALL
+    )
+    assert match, "SUPPORTED_LANGUAGES not found in project.ts"
+    ts_languages = set(re.findall(r'"(\w+)"', match.group(1)))
+
+    assert SUPPORTED_LANGUAGES == ts_languages, (
+        f"SUPPORTED_LANGUAGES (Python) vs project.ts disagree: "
+        f"python-only={SUPPORTED_LANGUAGES - ts_languages}, "
+        f"ts-only={ts_languages - SUPPORTED_LANGUAGES}"
+    )
+    # A supported language with no label renders as a blank option.
+    assert set(LANGUAGE_LABELS) == SUPPORTED_LANGUAGES, (
+        f"LANGUAGE_LABELS missing: {SUPPORTED_LANGUAGES - set(LANGUAGE_LABELS)}"
+    )
+
+
 def test_segment_status_enum_matches_the_ts_schema():
     """A status value added to one side and not the other is exactly how the
     'failed' status shipped in schemas.py before this test existed - correct

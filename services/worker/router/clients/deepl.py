@@ -26,6 +26,7 @@ DEEPL_SOURCE_LANGUAGE_MAP = {
     "ro": "RO",
     "fr": "FR",
     "mi": "MI",
+    "es": "ES",
 }
 
 # Chinese target is ZH-HANS, not the bare ZH the source map uses. DeepL accepts
@@ -47,6 +48,11 @@ DEEPL_TARGET_LANGUAGE_MAP = {
     # verified: the account returned 456 (quota exceeded) on every request
     # while this was measured. Treat DeepL Maori as declared-but-unproven.
     "mi": "MI",
+    # Plain ES, like FR: DeepL accepts the generic code as a target. ES-419
+    # (Latin American Spanish) is a genuinely different DeepL target and would
+    # need its own language code, exactly as FR-CA does - see the alias table
+    # in classifier.py for why es-MX and friends are not folded onto this.
+    "es": "ES",
 }
 
 

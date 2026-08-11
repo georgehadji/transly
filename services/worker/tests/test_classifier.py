@@ -300,6 +300,45 @@ def test_normalize_language_code_handles_french(raw, expected):
     assert SegmentClassifier.normalize_language_code(raw) == expected
 
 
+@pytest.mark.parametrize("source", ["en", "el"])
+def test_spanish_targets_route_to_deepl(classifier, source):
+    """en->es and el->es are the pairs Spanish was added for. Both sides are
+    DeepL-supported, so a simple segment must not reach an LLM."""
+    text = "This is a simple English sentence." if source == "en" else "Αυτή είναι μια απλή πρόταση."
+    strategy = classifier.classify(text, source_lang=source, target_lang="es")
+    assert strategy.provider == "deepl"
+
+
+def test_classify_simple_spanish_source_uses_deepl(classifier):
+    strategy = classifier.classify(
+        "Esta es una frase sencilla.",
+        source_lang="es",
+        target_lang="en",
+    )
+    assert strategy.provider == "deepl"
+
+
+@pytest.mark.parametrize("source", ["en", "el"])
+def test_complex_spanish_falls_through_to_the_default_tier(classifier, source):
+    """No Spanish corpus has been measured, so es pairs have no MODEL_ROUTES
+    entry and must land on DEFAULT_TIER rather than anything pair-specific."""
+    strategy = classifier.classify(
+        "Line one\nLine two\nLine three\nLine four\nLine five",
+        source_lang=source,
+        target_lang="es",
+    )
+    assert strategy.provider == "openrouter"
+    assert strategy.model == DEFAULT_TIER.strong
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("Spanish", "es"), ("spa", "es"), ("español", "es"), ("es-ES", "es")],
+)
+def test_normalize_language_code_handles_spanish(raw, expected):
+    assert SegmentClassifier.normalize_language_code(raw) == expected
+
+
 def test_canadian_french_is_not_folded_into_french():
     """fr-CA is a distinct DeepL target; folding it onto fr would ship
     Metropolitan French to a project that asked for Quebec."""

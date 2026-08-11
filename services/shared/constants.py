@@ -16,12 +16,15 @@ MAX_TRANSLATION_WORKERS = 12
 # - the few-shot example carries the difficulty. Start at 0.10, tune per pair.
 TM_ROUTE_DOWN_THRESHOLD = 0.10
 
-SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi"}
+SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi", "es"}
 
 # Languages DeepL can translate between in Transly. Verified against DeepL's
 # /languages endpoint rather than assumed: it accepts ZH, KO, RO and FR as
 # source, and ZH / ZH-HANS / ZH-HANT / KO / RO / FR / FR-CA / FR-FR as target.
-DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi"}
+# ES is one of DeepL's founding languages and is listed in both directions;
+# unlike the codes above it was not re-checked live here, since the account
+# was over quota (456) when Spanish was added.
+DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi", "es"}
 
 # Languages written right-to-left in the editor UI.
 RTL_LANGUAGES: set[str] = {"ar"}
@@ -40,6 +43,7 @@ LANGUAGE_NAMES: dict[str, str] = {
     "ro": "Romanian",
     "fr": "French",
     "mi": "Māori",
+    "es": "Spanish",
 }
 
 # ISO-639-1 code → human-readable locale label for prompts / UI.
@@ -53,4 +57,5 @@ LANGUAGE_LABELS: dict[str, str] = {
     "ro": "Romanian (Română)",
     "fr": "French (Français)",
     "mi": "Māori (Te Reo Māori)",
+    "es": "Spanish (Español)",
 }

@@ -73,6 +73,25 @@ def test_french_uses_the_generic_code_in_both_directions():
     assert to_deepl_target_lang("fr") == "FR"
 
 
+def test_spanish_uses_the_generic_code_in_both_directions():
+    """Plain ES both ways, like FR. ES-419 (Latin American) is a separate
+    DeepL target, so it must never be reached by normalizing es-MX onto es."""
+    assert to_deepl_source_lang("es") == "ES"
+    assert to_deepl_target_lang("es") == "ES"
+
+
+def test_latin_american_spanish_is_not_folded_onto_european():
+    """The fr-CA rule applied to Spanish: a project asking for Latin American
+    Spanish must not silently receive Peninsular Spanish."""
+    from services.worker.router.classifier import SegmentClassifier
+
+    normalize = SegmentClassifier.normalize_language_code
+    assert normalize("es-419") != "es"
+    assert normalize("es-mx") != "es"
+    # The European tag is safe to fold, since bare ES is what it means.
+    assert normalize("es-es") == "es"
+
+
 def test_maori_uses_the_generic_code_in_both_directions():
     """DeepL lists MI as source and target. The live call could not be
     confirmed - the account was over quota (HTTP 456) when this was written -

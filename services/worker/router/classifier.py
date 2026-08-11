@@ -142,8 +142,17 @@ class SegmentClassifier:
             "mao": "mi",
             "te reo": "mi",
             "te reo maori": "mi",
+            "spanish": "es",
+            "spa": "es",
+            "español": "es",
+            "espanol": "es",
+            "castellano": "es",
+            "es-es": "es",
             # fr-CA is deliberately absent: Canadian French is a distinct
             # DeepL target and folding it onto fr would silently ship
             # Metropolitan French to a project that asked for Quebec.
+            # es-419/es-MX are absent for the same reason: "es" maps to DeepL
+            # ES (European), so folding a Latin American tag onto it would
+            # ship Peninsular Spanish to a project that asked for Mexican.
         }
         return aliases.get(code, code)
