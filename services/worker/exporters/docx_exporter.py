@@ -1,12 +1,23 @@
 """DOCX export from translated segments."""
 
 import os
+import re
 from uuid import UUID
 
 from docx import Document as DocxDocument
 from sqlalchemy.orm import Session
 
 from services.shared.models_db import Chapter, Document, Segment
+
+# python-docx/lxml reject these outright ("All strings must be XML compatible:
+# Unicode or ASCII, no NULL bytes or control characters"). A single stray
+# control character anywhere in a book - e.g. from an LLM translation -
+# crashed the entire export with no indication of which segment caused it.
+_XML_INVALID_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _xml_safe(text: str) -> str:
+    return _XML_INVALID_CHARS.sub("", text)
 
 
 class DocxExporter:
@@ -45,15 +56,17 @@ class DocxExporter:
                 (s.metadata_ or {}).get("style") == "heading" for s in segments
             )
             if chapter.title and not has_heading_segment:
-                doc.add_heading(chapter.title, level=1)
+                doc.add_heading(_xml_safe(chapter.title), level=1)
 
             for segment in segments:
-                text = segment.target_text or segment.source_text
+                text = _xml_safe(segment.target_text or segment.source_text)
                 if (segment.metadata_ or {}).get("style") == "heading":
                     doc.add_heading(text, level=1)
                 else:
                     doc.add_paragraph(text)
 
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        dirname = os.path.dirname(output_path)
+        if dirname:
+            os.makedirs(dirname, exist_ok=True)
         doc.save(output_path)
         return output_path
