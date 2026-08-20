@@ -413,3 +413,109 @@ def test_maori_overrides_the_cheap_tier_too(classifier):
         target_lang="mi",
     )
     assert strategy.model != DEFAULT_TIER.cheap
+
+
+# --- Hy-MT2 coverage languages (ja, de, it, pt, ru, tr, th, vi, hi, pl, cs,
+# nl, uk, he, fa, ur) - none are DeepL-supported yet, so every pair routes
+# through OpenRouter and falls back to DEFAULT_TIER since none has been
+# blind-judged into MODEL_ROUTES.
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("en", "ja"),
+        ("en", "de"),
+        ("en", "it"),
+        ("en", "pt"),
+        ("en", "ru"),
+        ("en", "tr"),
+        ("en", "th"),
+        ("en", "vi"),
+        ("en", "hi"),
+        ("en", "pl"),
+        ("en", "cs"),
+        ("en", "nl"),
+        ("en", "uk"),
+        ("en", "he"),
+        ("en", "fa"),
+        ("en", "ur"),
+    ],
+)
+def test_hy_mt2_coverage_languages_are_routable(classifier, source, target):
+    """None of these are DeepL-supported, so even a short simple segment must
+    still resolve to a real OpenRouter strategy rather than raising or
+    silently dropping the pair."""
+    from services.shared.constants import SUPPORTED_LANGUAGES
+
+    assert source in SUPPORTED_LANGUAGES and target in SUPPORTED_LANGUAGES
+    strategy = classifier.classify("Hello there.", source_lang=source, target_lang=target)
+    assert strategy.provider == "openrouter"
+    assert strategy.model == DEFAULT_TIER.cheap
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Japanese", "ja"),
+        ("jpn", "ja"),
+        ("German", "de"),
+        ("Deutsch", "de"),
+        ("Italian", "it"),
+        ("Portuguese", "pt"),
+        ("pt-PT", "pt"),
+        ("Russian", "ru"),
+        ("Turkish", "tr"),
+        ("Thai", "th"),
+        ("Vietnamese", "vi"),
+        ("Hindi", "hi"),
+        ("Polish", "pl"),
+        ("Czech", "cs"),
+        ("Dutch", "nl"),
+        ("Ukrainian", "uk"),
+        ("Hebrew", "he"),
+        ("Persian", "fa"),
+        ("Farsi", "fa"),
+        ("Urdu", "ur"),
+    ],
+)
+def test_normalize_language_code_handles_hy_mt2_coverage_languages(raw, expected):
+    assert SegmentClassifier.normalize_language_code(raw) == expected
+
+
+def test_brazilian_portuguese_is_not_folded_into_portuguese():
+    """pt-BR is a distinct variant some providers treat as its own target,
+    unlike pt-PT which is simply the explicit tag for what "pt" means here."""
+    assert SegmentClassifier.normalize_language_code("pt-BR") != "pt"
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("これは簡単な文です。", "ja"),
+        ("Дуже проста пропозиція.", "ru"),
+        ("Це дуже просте речення.", "uk"),
+        ("यह एक सरल वाक्य है।", "hi"),
+        ("นี่คือประโยคง่ายๆ", "th"),
+        ("זהו משפט פשוט.", "he"),
+        ("این یک جمله ساده است.", "fa"),
+        ("یہ ایک سادہ جملہ ہے۔", "ur"),
+    ],
+)
+def test_new_script_rules_match_their_own_language(classifier, text, language):
+    assert classifier._script_matches_language(text, language)
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        # Cyrillic must not pass as Japanese, and kana must not pass as Cyrillic.
+        ("Дуже проста пропозиція.", "ja"),
+        ("これは簡単な文です。", "ru"),
+        # Devanagari and Thai are distinct blocks from everything above.
+        ("यह एक सरल वाक्य है।", "th"),
+        ("นี่คือประโยคง่ายๆ", "hi"),
+    ],
+)
+def test_new_script_rules_reject_other_languages(classifier, text, language):
+    assert not classifier._script_matches_language(text, language)

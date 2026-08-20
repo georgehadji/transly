@@ -22,6 +22,14 @@ from services.shared.scripts import (
         ("Aceasta este o propoziție simplă.", "ro"),
         ("Αυτή είναι μια απλή πρόταση.", "el"),
         ("이것은 간단한 문장입니다.", "ko"),
+        ("これは簡単な文です。", "ja"),
+        ("Дуже проста пропозиція.", "ru"),
+        ("Це дуже просте речення.", "uk"),
+        ("यह एक सरल वाक्य है।", "hi"),
+        ("นี่คือประโยคง่ายๆ", "th"),
+        ("זהו משפט פשוט.", "he"),
+        ("این یک جمله ساده است.", "fa"),
+        ("یہ ایک سادہ جملہ ہے۔", "ur"),
     ],
 )
 def test_script_matches_its_own_language(text, language):
@@ -70,3 +78,35 @@ def test_chinese_text_is_dominantly_chinese():
 
 def test_romanian_text_is_dominantly_latin():
     assert dominant_script_language("Aceasta este o propoziție") == "en"
+
+
+def test_japanese_with_kanji_still_resolves_to_japanese():
+    """Kanji are Han characters, so a ja segment contributes some zh counts.
+    The kana majority must still win the dominant vote."""
+    text = "これは日本語の文章です。漢字も含まれています。"
+    counts = script_letter_counts(text)
+    assert counts["zh"] > 0
+    assert dominant_script_language(text) == "ja"
+
+
+def test_ukrainian_and_russian_share_the_cyrillic_bucket():
+    """Cyrillic is shared the way Latin is: both resolve to the representative
+    code "ru" rather than being told apart."""
+    assert dominant_script_language("Дуже проста пропозиція.") == "ru"
+    assert dominant_script_language("Это очень простое предложение.") == "ru"
+
+
+def test_persian_and_urdu_share_the_arabic_bucket():
+    """Persian and Urdu use the Arabic script block, so they resolve to the
+    representative code "ar" the same way fa/ur share it in script_matches_language."""
+    assert dominant_script_language("این یک جمله ساده است.") == "ar"
+    assert dominant_script_language("یہ ایک سادہ جملہ ہے۔") == "ar"
+
+
+def test_thai_and_devanagari_are_dominantly_themselves():
+    assert dominant_script_language("นี่คือประโยคง่ายๆ") == "th"
+    assert dominant_script_language("यह एक सरल वाक्य है।") == "hi"
+
+
+def test_hebrew_text_is_dominantly_hebrew():
+    assert dominant_script_language("זהו משפט פשוט.") == "he"

@@ -37,8 +37,22 @@ _HAN_RANGES = (
     ("\u4e00", "\u9fff"),  # CJK unified ideographs
     ("\uf900", "\ufaff"),  # CJK compatibility ideographs
 )
+_KANA_RANGES = (
+    ("\u3040", "\u309f"),  # Hiragana
+    ("\u30a0", "\u30ff"),  # Katakana
+)
+_CYRILLIC_RANGES = (
+    ("\u0400", "\u04ff"),  # Cyrillic
+    ("\u0500", "\u052f"),  # Cyrillic Supplement
+)
+_DEVANAGARI_RANGES = (("\u0900", "\u097f"),)
+_THAI_RANGES = (("\u0e00", "\u0e7f"),)
+_HEBREW_RANGES = (("\u0590", "\u05ff"),)
 
 LATIN_SCRIPT_LANGUAGE = "en"
+# Cyrillic is shared by ru and uk the same way Latin is shared by en/sv/etc.,
+# so both resolve to a single representative code.
+CYRILLIC_SCRIPT_LANGUAGE = "ru"
 
 
 def _in_ranges(char: str, ranges: tuple[tuple[str, str], ...]) -> bool:
@@ -49,9 +63,11 @@ def script_matches_language(text: str, language: str) -> bool:
     """Return True when `text` contains characters expected for `language`.
 
     This prevents routing empty, mis-encoded, or mismatched segments to DeepL.
-    For languages that share a script (e.g., Latin) we accept any Latin text;
-    for Arabic we require at least one Arabic-script character; for Greek any
-    Greek or polytonic-range character; for Korean any Hangul block.
+    For languages that share a script (e.g., Latin, or Arabic/Persian/Urdu) we
+    accept any character from that script; for Greek any Greek or
+    polytonic-range character; for Korean any Hangul block; for Japanese any
+    Hiragana/Katakana block (Kanji alone is not required, since Japanese text
+    reliably mixes in kana).
     """
     if not text or not text.strip():
         return False
@@ -59,7 +75,9 @@ def script_matches_language(text: str, language: str) -> bool:
     stripped = text.strip()
     lang = (language or "").lower().strip()
 
-    if lang == "ar":
+    # Arabic, Persian and Urdu all use the Arabic script block, the same way
+    # several languages below share Latin or Cyrillic.
+    if lang in {"ar", "fa", "ur"}:
         return any(_in_ranges(char, _ARABIC_RANGES) for char in stripped)
 
     if lang in {"el", "grc"}:
@@ -70,6 +88,21 @@ def script_matches_language(text: str, language: str) -> bool:
 
     if lang == "zh":
         return any(_in_ranges(char, _HAN_RANGES) for char in stripped)
+
+    if lang == "ja":
+        return any(_in_ranges(char, _KANA_RANGES) for char in stripped)
+
+    if lang in {"ru", "uk"}:
+        return any(_in_ranges(char, _CYRILLIC_RANGES) for char in stripped)
+
+    if lang == "hi":
+        return any(_in_ranges(char, _DEVANAGARI_RANGES) for char in stripped)
+
+    if lang == "th":
+        return any(_in_ranges(char, _THAI_RANGES) for char in stripped)
+
+    if lang == "he":
+        return any(_in_ranges(char, _HEBREW_RANGES) for char in stripped)
 
     # Latin-script languages (en, sv, and anything unlisted): require at least
     # one letter-like character.
@@ -90,8 +123,10 @@ def has_letters(text: str) -> bool:
 def script_letter_counts(text: str) -> Counter[str]:
     """Count letters of each Transly-supported script in `text`.
 
-    Latin letters are counted under LATIN_SCRIPT_LANGUAGE ("en") since the
-    script does not identify a specific language.
+    Latin letters are counted under LATIN_SCRIPT_LANGUAGE ("en"), and
+    Cyrillic under CYRILLIC_SCRIPT_LANGUAGE ("ru"), since neither script
+    identifies a single specific language. Arabic-script letters (Arabic,
+    Persian, Urdu) are likewise counted under "ar" as the representative code.
     """
     counts: Counter[str] = Counter()
     for char in text:
@@ -101,11 +136,26 @@ def script_letter_counts(text: str) -> Counter[str]:
             counts["el"] += 1
         elif _in_ranges(char, _HANGUL_RANGES):
             counts["ko"] += 1
+        elif _in_ranges(char, _KANA_RANGES):
+            # Kana is tested before Han for the same reason Hangul is: a
+            # Japanese segment mixes in Kanji, which are Han characters, so it
+            # can legitimately contribute some "zh" counts too. The kana
+            # majority still wins the dominant vote.
+            counts["ja"] += 1
         elif _in_ranges(char, _HAN_RANGES):
-            # Hangul is tested first on purpose. Korean mixes in Hanja, which
-            # are Han characters, so a ko segment can legitimately contribute a
-            # few "zh" counts; the Hangul majority still wins the dominant vote.
+            # Hangul and Kana are tested first on purpose. Korean mixes in
+            # Hanja and Japanese mixes in Kanji, both Han characters, so a ko
+            # or ja segment can legitimately contribute a few "zh" counts; the
+            # Hangul/kana majority still wins the dominant vote.
             counts["zh"] += 1
+        elif _in_ranges(char, _CYRILLIC_RANGES):
+            counts[CYRILLIC_SCRIPT_LANGUAGE] += 1
+        elif _in_ranges(char, _DEVANAGARI_RANGES):
+            counts["hi"] += 1
+        elif _in_ranges(char, _THAI_RANGES):
+            counts["th"] += 1
+        elif _in_ranges(char, _HEBREW_RANGES):
+            counts["he"] += 1
         elif unicodedata.category(char).startswith("L"):
             counts[LATIN_SCRIPT_LANGUAGE] += 1
     return counts
