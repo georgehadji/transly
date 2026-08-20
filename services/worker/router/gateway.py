@@ -103,17 +103,21 @@ class CircuitBreaker:
         with self._lock:
             if self.state == "closed":
                 return True
-            if self.state == "open":
-                if self.last_failure_time is None:
-                    return False
-                elapsed = time.monotonic() - self.last_failure_time
-                if elapsed >= self.recovery_timeout:
-                    self.state = "half-open"
-                    return True
+            if self.state == "half-open":
+                # A probe is already in flight; deny concurrent callers until
+                # its outcome resolves the state via record_success/
+                # record_failure. The old code fell through to "flip back to
+                # open and return True" here, and the very next call's "open"
+                # branch re-granted on the same stale last_failure_time - so
+                # every caller after the timeout got a probe, not just one.
                 return False
-            # half-open: allow one probe request
-            self.state = "open"
-            return True
+            if self.last_failure_time is None:
+                return False
+            elapsed = time.monotonic() - self.last_failure_time
+            if elapsed >= self.recovery_timeout:
+                self.state = "half-open"
+                return True
+            return False
 
 
 class TranslationGateway:

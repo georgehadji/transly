@@ -74,6 +74,13 @@ class OpenRouterClient:
         max_retries: int = 3,
     ) -> OpenRouterResponse:
         last_error = None
+        # Some models (e.g. x-ai/grok-4.6, google/gemini-3.7-flash,
+        # qwen/qwen3.8-2.4t-a95b) always reason internally and reject
+        # reasoning.enabled=false with a 400, even though most models accept
+        # it. Detected from the response body rather than a hardcoded model
+        # list, so a model added later that has the same restriction is
+        # handled without editing this file again.
+        force_reasoning = False
         for attempt in range(max_retries + 1):
             try:
                 payload: dict = {
@@ -85,7 +92,7 @@ class OpenRouterClient:
                     "temperature": 0.3,
                     "max_tokens": 2048,
                 }
-                if not settings.reasoning_enabled:
+                if not settings.reasoning_enabled and not force_reasoning:
                     payload["reasoning"] = {"enabled": False}
                 response = self.client.post("/chat/completions", json=payload)
                 response.raise_for_status()
@@ -130,6 +137,14 @@ class OpenRouterClient:
                 )
             except Exception as e:
                 last_error = e
+                if (
+                    not force_reasoning
+                    and isinstance(e, httpx.HTTPStatusError)
+                    and e.response.status_code == 400
+                    and "reasoning is mandatory" in e.response.text.lower()
+                ):
+                    force_reasoning = True
+                    continue
                 if attempt < max_retries:
                     import time
                     time.sleep(2 ** attempt)

@@ -480,7 +480,14 @@ def _translate_segment(
         )
         tm = TranslationMemory(session)
         segment = session.query(Segment).filter(Segment.id == segment_id).first()
-        if not segment or segment.status != "pending":
+        # Must match the caller's query (status in "pending", "failed") - a
+        # segment that exhausted every provider on a prior run is fetched for
+        # retry there, but was silently no-op'd here forever because its
+        # status was "failed", not "pending". Verified: a failed segment
+        # passed through this function untouched - no translate call, no
+        # commit, status still "failed" - and would be re-skipped identically
+        # on every future run.
+        if not segment or segment.status not in ("pending", "failed"):
             return
 
         if _try_shortcut(segment, memo):

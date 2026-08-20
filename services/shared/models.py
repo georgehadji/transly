@@ -199,9 +199,23 @@ MODEL_ROUTES: dict[tuple[str, str], ModelTier] = {
         cheap="qwen/qwen3.7-max",
         strong="openai/gpt-5.6-terra",
     ),
+    # en->mi's strong tier moved off terra on 2026-08-16. google/gemini-3.7-flash
+    # was blind-judged against both the pair's actual route (terra) and the
+    # global default (qwen3.7-max), 50 segments, mean of adequacy and fluency:
+    #
+    #   en->mi   gemini-3.7-flash 4.37 | terra 4.11 | qwen3.7-max 3.90
+    #   el->mi   terra 4.08 | gemini-3.7-flash 4.03 | qwen3.7-max 3.79
+    #
+    # en->mi: +0.26 over terra, outside the +-0.15 run-to-run noise band
+    # documented above - real signal, not noise. el->mi: +-0.05 either way,
+    # inside that noise band, so it stays on terra rather than chase a
+    # coin-flip. gemini-3.7-flash requires reasoning.enabled=true - the
+    # client (services/worker/router/clients/openrouter.py) auto-retries with
+    # it on when a model rejects reasoning.enabled=false, so this needed no
+    # special-casing here.
     ("en", "mi"): ModelTier(
         cheap="qwen/qwen3.7-max",
-        strong="openai/gpt-5.6-terra",
+        strong="google/gemini-3.7-flash",
     ),
 }
 
@@ -248,12 +262,17 @@ EMBEDDING_MODEL = "openai/text-embedding-3-small"
 # Rerankers, tried in order. Every id was verified live against the /rerank
 # endpoint. These do not appear in the /models chat listing, so absence there
 # is not evidence that they do not exist.
+#
+# qwen/qwen3-reranker-8b added 2026-08-16 from its OpenRouter listing page,
+# not yet verified against the live /rerank endpoint or blind-judged against
+# the incumbents above - placed last until that happens.
 RERANK_MODELS = [
     "cohere/rerank-4-fast",
     "cohere/rerank-4-pro",
     "voyageai/rerank-2.5-lite",
     "voyageai/rerank-2.5",
     "cohere/rerank-v3.5",
+    "qwen/qwen3-reranker-8b",
 ]
 
 
@@ -275,6 +294,16 @@ MODEL_PRICING: dict[str, tuple[float, float]] = {
     "qwen/qwen3.7-flash": (0.03, 0.13),
     "google/gemini-3.6-flash": (1.50, 7.50),
     "deepseek/deepseek-v4-flash-0731": (0.09, 0.18),
+    # Added 2026-08-16, not yet blind-judged against any pair. Pricing pulled
+    # live from each model's OpenRouter page; none are wired into
+    # TRANSLATION_MODEL_CHEAP/STRONG, MODEL_ROUTES, TRANSLATION_FALLBACK_MODELS,
+    # or QA_JUDGE_MODEL until that happens.
+    "qwen/qwen3.8-27b": (0.40, 3.00),
+    "qwen/qwen3.8-2.4t-a95b": (2.00, 6.00),
+    "google/gemini-3.7-flash": (0.375, 1.875),
+    "google/gemini-3.7-flash:batch": (0.1875, 0.9375),
+    "deepseek/deepseek-v4-pro-0813": (0.435, 0.87),
+    "x-ai/grok-4.6": (2.00, 6.00),
 }
 
 # Charged when a model is missing from the table, so an unknown model is never

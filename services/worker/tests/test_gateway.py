@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from services.worker.router.gateway import (
     DEEPL_MILLI_CENTS_PER_CHAR,
+    CircuitBreaker,
     ModelHealth,
     TranslationGateway,
     order_models_by_health,
@@ -216,6 +217,93 @@ def test_circuit_breaker_survives_concurrent_failures():
         t.join()
 
     assert breaker.failures == 200
+
+
+def test_half_open_grants_exactly_one_probe_before_resolution():
+    """Regression: can_execute() used to fall through the half-open branch by
+    flipping straight back to "open" and returning True, and the very next
+    call's "open" branch re-granted on the same stale last_failure_time - so
+    every caller after the timeout got a probe forever, not just one. Proven
+    deterministically (no threading needed): with zero outcomes recorded
+    between calls, only the first of many consecutive calls may return True."""
+    import time
+
+    breaker = CircuitBreaker(failure_threshold=3, recovery_timeout=0.02)
+    for _ in range(3):
+        breaker.record_failure()
+    assert breaker.state == "open"
+
+    time.sleep(0.05)
+
+    results = [breaker.can_execute() for _ in range(10)]
+    assert results == [True] + [False] * 9
+    assert breaker.state == "half-open"
+
+
+def test_half_open_probe_success_reopens_the_breaker_for_everyone():
+    """No-regression: once the one probe succeeds, the breaker must return to
+    normal - not stay stuck denying every caller for the rest of the run."""
+    import time
+
+    breaker = CircuitBreaker(failure_threshold=3, recovery_timeout=0.02)
+    for _ in range(3):
+        breaker.record_failure()
+    time.sleep(0.05)
+
+    assert breaker.can_execute() is True  # the one probe
+    breaker.record_success()
+
+    assert breaker.state == "closed"
+    assert all(breaker.can_execute() for _ in range(5))
+
+
+def test_half_open_probe_failure_reopens_and_restarts_the_timeout():
+    """Boundary: if the one probe fails, the breaker must go back to fully
+    open with a fresh clock, not leave stale state that lets the next caller
+    in immediately."""
+    import time
+
+    breaker = CircuitBreaker(failure_threshold=3, recovery_timeout=0.02)
+    for _ in range(3):
+        breaker.record_failure()
+    time.sleep(0.05)
+
+    assert breaker.can_execute() is True  # the one probe
+    breaker.record_failure()
+
+    assert breaker.state == "open"
+    assert breaker.can_execute() is False  # timeout has not elapsed again yet
+
+
+def test_half_open_denies_concurrent_probes_under_real_thread_contention():
+    """Statistical/concurrency confirmation of the same property, using real
+    threads racing on can_execute() instead of sequential calls."""
+    import threading
+    import time
+
+    breaker = CircuitBreaker(failure_threshold=3, recovery_timeout=0.02)
+    for _ in range(3):
+        breaker.record_failure()
+    time.sleep(0.05)
+
+    granted: list[bool] = []
+    lock = threading.Lock()
+
+    def worker():
+        result = breaker.can_execute()
+        with lock:
+            granted.append(result)
+
+    threads = [threading.Thread(target=worker) for _ in range(50)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert sum(granted) == 1, (
+        f"expected exactly one probe granted across 50 concurrent callers, "
+        f"got {sum(granted)}"
+    )
 
 
 def test_dead_deepl_stops_being_tried_after_the_breaker_opens():
