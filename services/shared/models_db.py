@@ -47,7 +47,12 @@ class Document(Base):
     __tablename__ = "documents"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     filename = Column(String(500), nullable=False)
     original_path = Column(String(1000), nullable=False)
     status = Column(String(50), default="pending", nullable=False)
@@ -60,7 +65,11 @@ class Chapter(Base):
     __tablename__ = "chapters"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    document_id = Column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    document_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     title = Column(String(500))
     index = Column(Integer, default=0, nullable=False)
     metadata_ = Column("metadata", JSON, default=dict)
@@ -70,7 +79,11 @@ class Segment(Base):
     __tablename__ = "segments"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    chapter_id = Column(UUID(as_uuid=True), ForeignKey("chapters.id", ondelete="CASCADE"), nullable=False)
+    chapter_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("chapters.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     source_text = Column(Text, nullable=False)
     target_text = Column(Text)
     status = Column(String(50), default="pending", nullable=False)
@@ -82,16 +95,19 @@ class Segment(Base):
     qa_flags = Column(JSON, default=dict)
     metadata_ = Column("metadata", JSON, default=dict)
 
-    __table_args__ = (
-        Index("ix_segments_chapter_id_status", "chapter_id", "status"),
-    )
+    __table_args__ = (Index("ix_segments_chapter_id_status", "chapter_id", "status"),)
 
 
 class GlossaryEntry(Base):
     __tablename__ = "glossary_entries"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     source_term = Column(String(500), nullable=False)
     target_term = Column(String(500), nullable=False)
     context = Column(Text)
@@ -103,7 +119,12 @@ class TranslationMemoryEntry(Base):
     __tablename__ = "translation_memory_entries"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     source_text = Column(Text, nullable=False)
     target_text = Column(Text, nullable=False)
     embedding = Column(Vector(1536))
@@ -116,8 +137,16 @@ class SegmentFeedback(Base):
     __tablename__ = "segment_feedback"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    segment_id = Column(UUID(as_uuid=True), ForeignKey("segments.id", ondelete="CASCADE"), nullable=False)
-    project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    segment_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("segments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    project_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     model_used = Column(String(100))
     original_target = Column(Text)
     corrected_target = Column(Text)

@@ -304,7 +304,11 @@ def test_normalize_language_code_handles_french(raw, expected):
 def test_spanish_targets_route_to_deepl(classifier, source):
     """en->es and el->es are the pairs Spanish was added for. Both sides are
     DeepL-supported, so a simple segment must not reach an LLM."""
-    text = "This is a simple English sentence." if source == "en" else "Αυτή είναι μια απλή πρόταση."
+    text = (
+        "This is a simple English sentence."
+        if source == "en"
+        else "Αυτή είναι μια απλή πρόταση."
+    )
     strategy = classifier.classify(text, source_lang=source, target_lang="es")
     assert strategy.provider == "deepl"
 
@@ -376,7 +380,9 @@ def test_normalize_language_code_handles_maori(raw, expected):
 def test_maori_is_latin_script_so_it_passes_the_script_check(classifier):
     """Maori is Latin with macrons, so it needs no new script rule - but the
     macrons must not trip the letter check."""
-    assert classifier._script_matches_language("Ko te reo Māori te reo rangatira.", "mi")
+    assert classifier._script_matches_language(
+        "Ko te reo Māori te reo rangatira.", "mi"
+    )
     assert classifier._script_matches_language("He aha te mea nui o te ao?", "mi")
 
 

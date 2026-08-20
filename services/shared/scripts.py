@@ -14,28 +14,28 @@ from collections import Counter
 # several languages (en, sv, ...) so it maps to a representative code and
 # callers treat it as "some Latin-script language".
 _ARABIC_RANGES = (
-    ("\u0600", "\u06FF"),
-    ("\u0750", "\u077F"),
-    ("\u08A0", "\u08FF"),
-    ("\uFB50", "\uFDFF"),
-    ("\uFE70", "\uFEFF"),
+    ("\u0600", "\u06ff"),
+    ("\u0750", "\u077f"),
+    ("\u08a0", "\u08ff"),
+    ("\ufb50", "\ufdff"),
+    ("\ufe70", "\ufeff"),
 )
 _GREEK_RANGES = (
-    ("\u0370", "\u03FF"),  # Greek and Coptic
-    ("\u1F00", "\u1FFF"),  # Greek extended (polytonic)
+    ("\u0370", "\u03ff"),  # Greek and Coptic
+    ("\u1f00", "\u1fff"),  # Greek extended (polytonic)
 )
 _HANGUL_RANGES = (
-    ("\uAC00", "\uD7AF"),  # Hangul syllables
-    ("\u1100", "\u11FF"),  # Hangul jamo
-    ("\u3130", "\u318F"),  # Hangul compatibility jamo
+    ("\uac00", "\ud7af"),  # Hangul syllables
+    ("\u1100", "\u11ff"),  # Hangul jamo
+    ("\u3130", "\u318f"),  # Hangul compatibility jamo
 )
 # Han ideographs. Deliberately excludes the CJK punctuation block (U+3000-303F):
 # those are marks, not letters, and counting them would let a Greek sentence
 # ending in a full-width period read as partly Chinese.
 _HAN_RANGES = (
-    ("\u3400", "\u4DBF"),  # CJK unified ideographs extension A
-    ("\u4E00", "\u9FFF"),  # CJK unified ideographs
-    ("\uF900", "\uFAFF"),  # CJK compatibility ideographs
+    ("\u3400", "\u4dbf"),  # CJK unified ideographs extension A
+    ("\u4e00", "\u9fff"),  # CJK unified ideographs
+    ("\uf900", "\ufaff"),  # CJK compatibility ideographs
 )
 
 LATIN_SCRIPT_LANGUAGE = "en"

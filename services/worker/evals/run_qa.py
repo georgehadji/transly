@@ -54,7 +54,12 @@ def _run_hallucination(rows: list[dict], client: OpenRouterClient, model: str) -
             tn += 1
         else:
             fn += 1
-    return {"true_positive": tp, "false_positive": fp, "true_negative": tn, "false_negative": fn}
+    return {
+        "true_positive": tp,
+        "false_positive": fp,
+        "true_negative": tn,
+        "false_negative": fn,
+    }
 
 
 def _run_fluency(rows: list[dict], client: OpenRouterClient, model: str) -> dict:
@@ -74,7 +79,12 @@ def _run_fluency(rows: list[dict], client: OpenRouterClient, model: str) -> dict
             tn += 1
         else:
             fn += 1
-    return {"true_positive": tp, "false_positive": fp, "true_negative": tn, "false_negative": fn}
+    return {
+        "true_positive": tp,
+        "false_positive": fp,
+        "true_negative": tn,
+        "false_negative": fn,
+    }
 
 
 def main() -> None:
@@ -86,20 +96,28 @@ def main() -> None:
     fluency = _load("el_en_fluency")
     client = OpenRouterClient()
 
-    print(f"hallucination set: {len(hallucination)} cases "
-          f"({sum(r['label'] == 'YES' for r in hallucination)} YES)")
-    print(f"fluency set: {len(fluency)} cases "
-          f"({sum(r['label'] == 'POOR' for r in fluency)} POOR)")
+    print(
+        f"hallucination set: {len(hallucination)} cases "
+        f"({sum(r['label'] == 'YES' for r in hallucination)} YES)"
+    )
+    print(
+        f"fluency set: {len(fluency)} cases "
+        f"({sum(r['label'] == 'POOR' for r in fluency)} POOR)"
+    )
     print()
 
     for model in args.judge_models:
         hall = _run_hallucination(hallucination, client, model)
         flu = _run_fluency(fluency, client, model)
         print(f"judge: {model}")
-        print(f"  hallucination TP={hall['true_positive']} FP={hall['false_positive']} "
-              f"TN={hall['true_negative']} FN={hall['false_negative']}")
-        print(f"  fluency       TP={flu['true_positive']} FP={flu['false_positive']} "
-              f"TN={flu['true_negative']} FN={flu['false_negative']}")
+        print(
+            f"  hallucination TP={hall['true_positive']} FP={hall['false_positive']} "
+            f"TN={hall['true_negative']} FN={hall['false_negative']}"
+        )
+        print(
+            f"  fluency       TP={flu['true_positive']} FP={flu['false_positive']} "
+            f"TN={flu['true_negative']} FN={flu['false_negative']}"
+        )
 
 
 if __name__ == "__main__":

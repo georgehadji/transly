@@ -18,10 +18,7 @@ def _entry(source_term: str, target_term: str):
 
 def test_extract_rendering_prefers_the_expected_glossary_term():
     # The expected translation appearing in the target is the rendering.
-    assert (
-        extract_rendering("Οι Ρωμιοί είναι λαός της Γραφής.", "Ρωμιοί")
-        == "Ρωμιοί"
-    )
+    assert extract_rendering("Οι Ρωμιοί είναι λαός της Γραφής.", "Ρωμιοί") == "Ρωμιοί"
 
 
 def test_extract_rendering_surfaces_unexpected_renderings():
@@ -39,8 +36,8 @@ def test_terminology_variance_counts_distinct_renderings():
     targets = [
         "Οι Ρωμιοί έζησαν στην Ανατολή.",  # expected
         "Οι Ρωμιοί έζησαν στην Ανατολή.",  # expected again
-        "Η Ρώμη ήταν πρωτεύουσα.",          # city, wrong
-        "Οι Ρωμαίοι κατέκτησαν.",           # Romans, wrong
+        "Η Ρώμη ήταν πρωτεύουσα.",  # city, wrong
+        "Οι Ρωμαίοι κατέκτησαν.",  # Romans, wrong
     ]
     report = build_terminology_variance([entry], {"الروم": targets})
 

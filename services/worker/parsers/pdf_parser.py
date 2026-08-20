@@ -130,9 +130,8 @@ class PdfParser(DocumentParser):
                 # B1: drop a repeated margin block only when THIS occurrence
                 # also sits in the band - a body-block match (however unlikely
                 # the normalised text) must never be removed for repeating.
-                if (
-                    _normalise_margin_text(text) in repeated
-                    and _in_margin_band(block, page_height)
+                if _normalise_margin_text(text) in repeated and _in_margin_band(
+                    block, page_height
                 ):
                     continue
 

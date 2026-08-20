@@ -16,7 +16,9 @@ _SYSTEM = (
 )
 
 
-def _build_prompt(source_text: str, target_text: str, source_lang: str, target_lang: str) -> str:
+def _build_prompt(
+    source_text: str, target_text: str, source_lang: str, target_lang: str
+) -> str:
     """Ask only about invented content, and spell out what does not count.
 
     The earlier prompt asked whether the translation "adds facts, names,
@@ -49,7 +51,9 @@ def _build_prompt(source_text: str, target_text: str, source_lang: str, target_l
 class HallucinationAgent(QAAgent):
     name = "hallucination"
 
-    def __init__(self, client: OpenRouterClient | None = None, model: str = JUDGE_MODEL):
+    def __init__(
+        self, client: OpenRouterClient | None = None, model: str = JUDGE_MODEL
+    ):
         self.client = client or OpenRouterClient()
         self.model = model
         # Per-thread: the agent instance is shared across the worker's

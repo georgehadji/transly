@@ -36,7 +36,9 @@ def test_docx_parser():
     try:
         ast = ParserFactory.parse(path)
         assert len(ast.chapters) >= 1
-        assert any("test paragraph" in p.text for ch in ast.chapters for p in ch.paragraphs)
+        assert any(
+            "test paragraph" in p.text for ch in ast.chapters for p in ch.paragraphs
+        )
     finally:
         os.remove(path)
 
@@ -162,9 +164,9 @@ def test_repeated_margin_blocks_drops_running_headers():
     debris segments that were translated and billed. A top-band block repeating
     across most pages is a running header."""
     page_height = 800.0
-    pages = [
-        (page_height, [_block("شمسـي لـن تغيـب", 10, 30)]) for _ in range(6)
-    ] + [(page_height, [_block("بدون رأس", 10, 30)]) for _ in range(3)]
+    pages = [(page_height, [_block("شمسـي لـن تغيـب", 10, 30)]) for _ in range(6)] + [
+        (page_height, [_block("بدون رأس", 10, 30)]) for _ in range(3)
+    ]
 
     repeated = repeated_margin_blocks(pages)
     assert "شمسـي لـن تغيـب" in repeated
@@ -176,9 +178,9 @@ def test_repeated_margin_blocks_strips_page_numbers_before_comparing():
     """Page numbers vary; '9 المقدمة' and '12 المقدمة' must compare equal after
     normalisation, or the running header evades detection."""
     page_height = 800.0
-    pages = [
-        (page_height, [_block(f"{n} المقدمة", 10, 30)]) for n in range(8)
-    ] + [(page_height, [_block("متن", 200, 220)]) for _ in range(2)]
+    pages = [(page_height, [_block(f"{n} المقدمة", 10, 30)]) for n in range(8)] + [
+        (page_height, [_block("متن", 200, 220)]) for _ in range(2)
+    ]
     repeated = repeated_margin_blocks(pages)
     assert "المقدمة" in repeated
 
@@ -187,17 +189,15 @@ def test_repeated_margin_blocks_keeps_body_blocks_outside_the_band():
     """A short heading that repeats must NOT be dropped unless it sits in the
     top or bottom margin band - the mitigation the plan requires."""
     page_height = 800.0
-    pages = [
-        (page_height, [_block("الفصل الأول", 300, 320)]) for _ in range(10)
-    ]
+    pages = [(page_height, [_block("الفصل الأول", 300, 320)]) for _ in range(10)]
     assert repeated_margin_blocks(pages) == set()
 
 
 def test_repeated_margin_blocks_respects_the_threshold():
     page_height = 800.0
-    pages = [
-        (page_height, [_block("رأس", 10, 30)]) for _ in range(3)
-    ] + [(page_height, [_block("متن", 200, 220)]) for _ in range(7)]
+    pages = [(page_height, [_block("رأس", 10, 30)]) for _ in range(3)] + [
+        (page_height, [_block("متن", 200, 220)]) for _ in range(7)
+    ]
     # 3/10 = 30% < 40%: not a running header.
     assert repeated_margin_blocks(pages) == set()
 
@@ -226,13 +226,22 @@ def test_heading_detection_fires_for_script_without_case():
     text = "المقدمة"
     block = _block(text, 200, 220)
     # Body text uses the median size; the heading is clearly larger.
-    assert parser._is_likely_heading(text, block, font_size=24.0, median_font_size=14.0) is True
+    assert (
+        parser._is_likely_heading(text, block, font_size=24.0, median_font_size=14.0)
+        is True
+    )
     # Same text at body size is not a heading.
-    assert parser._is_likely_heading(text, block, font_size=14.0, median_font_size=14.0) is False
+    assert (
+        parser._is_likely_heading(text, block, font_size=14.0, median_font_size=14.0)
+        is False
+    )
     # Long text is never a heading regardless of size.
-    assert parser._is_likely_heading(
-        " ".join(["كلمة"] * 60), block, font_size=24.0, median_font_size=14.0
-    ) is False
+    assert (
+        parser._is_likely_heading(
+            " ".join(["كلمة"] * 60), block, font_size=24.0, median_font_size=14.0
+        )
+        is False
+    )
 
 
 def test_heading_detection_keeps_cased_signals():
@@ -244,14 +253,24 @@ def test_heading_detection_keeps_cased_signals():
 
 def _arabic_book_path() -> str:
     return os.path.join(
-        os.path.dirname(__file__), "..", "..", "..", "Texts", "My Syn shall not fade (Final).pdf"
+        os.path.dirname(__file__),
+        "..",
+        "..",
+        "..",
+        "Texts",
+        "My Syn shall not fade (Final).pdf",
     )
 
 
 @pytest.mark.skipif(
     not os.path.isfile(
         os.path.join(
-            os.path.dirname(__file__), "..", "..", "..", "Texts", "My Syn shall not fade (Final).pdf"
+            os.path.dirname(__file__),
+            "..",
+            "..",
+            "..",
+            "Texts",
+            "My Syn shall not fade (Final).pdf",
         )
     ),
     reason="Arabic source book not present (gitignored)",
@@ -286,7 +305,12 @@ def test_arabic_book_running_headers_are_stripped():
 @pytest.mark.skipif(
     not os.path.isfile(
         os.path.join(
-            os.path.dirname(__file__), "..", "..", "..", "Texts", "My Syn shall not fade (Final).pdf"
+            os.path.dirname(__file__),
+            "..",
+            "..",
+            "..",
+            "Texts",
+            "My Syn shall not fade (Final).pdf",
         )
     ),
     reason="Arabic source book not present (gitignored)",
@@ -299,8 +323,7 @@ def test_arabic_book_detects_arabic_headings():
     parser = PdfParser()
     ast = parser.parse(_arabic_book_path(), max_pages=20)
     headings = [
-        p.text for ch in ast.chapters for p in ch.paragraphs
-        if p.style == "heading"
+        p.text for ch in ast.chapters for p in ch.paragraphs if p.style == "heading"
     ]
     assert any(script_matches_language(h, "ar") for h in headings)
 

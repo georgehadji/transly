@@ -40,7 +40,9 @@ def _run_translate_segment(segment, monkeypatch):
     monkeypatch.setattr(td, "SyncSessionLocal", fake_session_local)
 
     gateway = MagicMock()
-    gateway.translate.return_value = MagicMock(text="translated", model="test-model", cost=1)
+    gateway.translate.return_value = MagicMock(
+        text="translated", model="test-model", cost=1
+    )
     classifier = MagicMock()
     qa_pipeline = MagicMock()
     qa_pipeline.run.return_value = ([], 0)

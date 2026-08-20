@@ -11,7 +11,9 @@ from services.worker.router.clients.openrouter import (
 
 
 def _mock_client(handler) -> httpx.Client:
-    return httpx.Client(base_url=OPENROUTER_BASE_URL, transport=httpx.MockTransport(handler))
+    return httpx.Client(
+        base_url=OPENROUTER_BASE_URL, transport=httpx.MockTransport(handler)
+    )
 
 
 def _completion_response(text: str) -> httpx.Response:
@@ -73,7 +75,9 @@ def test_translate_does_not_retry_other_400s_with_reasoning_enabled():
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(json.loads(request.content))
-        return httpx.Response(400, json={"error": {"message": "model not found", "code": 400}})
+        return httpx.Response(
+            400, json={"error": {"message": "model not found", "code": 400}}
+        )
 
     client = OpenRouterClient(api_key="fake-key")
     client.client = _mock_client(handler)

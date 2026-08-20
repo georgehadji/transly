@@ -41,6 +41,7 @@ def is_better_flags(candidate: list[QAFlag], current: list[QAFlag]) -> bool:
     Fewer errors first, then fewer warnings; a tie keeps the incumbent so the
     escalated strong-tier result only wins when it actually earns it.
     """
+
     def score(flags: list[QAFlag]) -> tuple[int, int]:
         return (
             sum(1 for f in flags if f.severity == "error"),

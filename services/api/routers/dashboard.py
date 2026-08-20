@@ -46,7 +46,9 @@ def _like_pattern(term: str) -> str:
     return f"%{escaped}%"
 
 
-def extract_rendering(target_text: str, expected_term: str, max_length: int = 200) -> str:
+def extract_rendering(
+    target_text: str, expected_term: str, max_length: int = 200
+) -> str:
     """The target-side rendering of a glossary term within one segment.
 
     When the expected glossary translation appears in the target, that is the
@@ -122,7 +124,9 @@ async def get_dashboard(
         .where(Segment.model_used.isnot(None))
         .group_by(Segment.model_used)
     )
-    cost_by_model_dict = {model or "unknown": int(cost) for model, cost in cost_by_model.all()}
+    cost_by_model_dict = {
+        model or "unknown": int(cost) for model, cost in cost_by_model.all()
+    }
     total_cost = sum(cost_by_model_dict.values())
 
     # QA judge spend (D1): kept separate from translation cost so "what did
@@ -156,7 +160,11 @@ async def get_dashboard(
 
     # Model performance from feedback
     feedback_rows = await db.execute(
-        select(SegmentFeedback.model_used, SegmentFeedback.action, func.count(SegmentFeedback.id))
+        select(
+            SegmentFeedback.model_used,
+            SegmentFeedback.action,
+            func.count(SegmentFeedback.id),
+        )
         .where(SegmentFeedback.project_id == project_id)
         .group_by(SegmentFeedback.model_used, SegmentFeedback.action)
     )
@@ -196,10 +204,14 @@ async def get_dashboard(
     # Ρωμαίοι ×15, Ρώμη ×13, Ρωμαίων ×8 plus Ρομ/Ρόμ, and nothing surfaced it.
     # For each glossary term, collect the distinct renderings and their counts.
     glossary_entries = (
-        await db.execute(
-            select(GlossaryEntry).where(GlossaryEntry.project_id == project_id)
+        (
+            await db.execute(
+                select(GlossaryEntry).where(GlossaryEntry.project_id == project_id)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     targets_for_term: dict[str, list[str]] = {}
     for entry in glossary_entries:
@@ -212,9 +224,7 @@ async def get_dashboard(
             .where(Document.project_id == project_id)
             .where(Segment.target_text.isnot(None))
             .where(
-                Segment.source_text.ilike(
-                    _like_pattern(entry.source_term), escape="\\"
-                )
+                Segment.source_text.ilike(_like_pattern(entry.source_term), escape="\\")
             )
         )
         targets_for_term[entry.source_term] = [

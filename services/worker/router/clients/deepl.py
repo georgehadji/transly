@@ -101,7 +101,9 @@ class DeepLClient:
         self.api_key = api_key or settings.deepl_api_key
         if not self.api_key:
             raise ValueError("DEEPL_API_KEY is not set")
-        self.base_url = DEEPL_API_URL_PRO if ":fx" not in self.api_key else DEEPL_API_URL
+        self.base_url = (
+            DEEPL_API_URL_PRO if ":fx" not in self.api_key else DEEPL_API_URL
+        )
         self.client = httpx.Client(timeout=60.0)
 
     def translate(
@@ -129,7 +131,9 @@ class DeepLClient:
                 translation = data["translations"][0]
                 return DeepLResponse(
                     text=translation["text"],
-                    detected_source_language=translation.get("detected_source_language"),
+                    detected_source_language=translation.get(
+                        "detected_source_language"
+                    ),
                 )
             except httpx.HTTPStatusError as e:
                 status = e.response.status_code
@@ -143,13 +147,15 @@ class DeepLClient:
                 last_error = e
                 if attempt < max_retries:
                     import time
-                    time.sleep(2 ** attempt)
+
+                    time.sleep(2**attempt)
                 continue
             except Exception as e:
                 last_error = e
                 if attempt < max_retries:
                     import time
-                    time.sleep(2 ** attempt)
+
+                    time.sleep(2**attempt)
                 continue
 
         raise last_error or RuntimeError("DeepL request failed")

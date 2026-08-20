@@ -40,9 +40,7 @@ def test_ready_success(client):
 
 
 def test_ready_database_failure(client):
-    with (
-        patch("services.api.main.AsyncSessionLocal") as mock_session_factory,
-    ):
+    with (patch("services.api.main.AsyncSessionLocal") as mock_session_factory,):
         session = AsyncMock()
         session.__aenter__ = AsyncMock(return_value=session)
         session.__aexit__ = AsyncMock(return_value=False)

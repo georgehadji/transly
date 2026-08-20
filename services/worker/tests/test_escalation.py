@@ -90,6 +90,7 @@ def test_no_escalation_when_qa_is_clean():
 def test_escalated_result_is_discarded_when_not_better():
     """'Keep the better result': if the strong tier also errs, the original is
     kept and both models are still recorded."""
+
     def run_translate(model: str):
         return _result("text", model)
 

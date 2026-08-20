@@ -27,7 +27,9 @@ _SYSTEM = (
 )
 
 
-def _build_prompt(source_text: str, target_text: str, source_lang: str, target_lang: str) -> str:
+def _build_prompt(
+    source_text: str, target_text: str, source_lang: str, target_lang: str
+) -> str:
     """Ask both questions over one copy of the texts.
 
     The fabrication wording is carried over verbatim from HallucinationAgent,
@@ -61,7 +63,9 @@ def _build_prompt(source_text: str, target_text: str, source_lang: str, target_l
 JUDGE_BATCH_SIZE = 20
 
 
-def _build_batch_prompt(items: list[tuple[str, str]], source_lang: str, target_lang: str) -> str:
+def _build_batch_prompt(
+    items: list[tuple[str, str]], source_lang: str, target_lang: str
+) -> str:
     """One copy of the rules, then every pair numbered.
 
     The rules are 280 of the 359 boilerplate tokens a segment costs. Emitting
@@ -132,14 +136,16 @@ def _line_after(response: str, label: str) -> str:
     for line in response.splitlines():
         stripped = line.strip()
         if stripped.upper().startswith(label):
-            return stripped[len(label):]
+            return stripped[len(label) :]
     return response
 
 
 class CombinedJudgeAgent(QAAgent):
     name = "combined_judge"
 
-    def __init__(self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL):
+    def __init__(
+        self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL
+    ):
         self.client = client or OpenRouterClient()
         self.model = model
         # Per-thread: one agent instance is shared across the worker's
@@ -191,7 +197,9 @@ class CombinedJudgeAgent(QAAgent):
         results: list[list[QAFlag]] = [[] for _ in items]
         for i in empties:
             results[i] = [
-                QAFlag(agent="fluency", severity="error", message="Target text is empty")
+                QAFlag(
+                    agent="fluency", severity="error", message="Target text is empty"
+                )
             ]
         if not judgeable:
             return results
@@ -236,7 +244,11 @@ class CombinedJudgeAgent(QAAgent):
         if not target_text:
             # Matches the split agents: fluency treats an empty target as an
             # error, hallucination has nothing to audit.
-            return [QAFlag(agent="fluency", severity="error", message="Target text is empty")]
+            return [
+                QAFlag(
+                    agent="fluency", severity="error", message="Target text is empty"
+                )
+            ]
 
         try:
             response = self.client.translate(
@@ -251,7 +263,11 @@ class CombinedJudgeAgent(QAAgent):
             )
         except Exception as e:
             return [
-                QAFlag(agent="fluency", severity="info", message=f"Fluency check skipped: {e}"),
+                QAFlag(
+                    agent="fluency",
+                    severity="info",
+                    message=f"Fluency check skipped: {e}",
+                ),
                 QAFlag(
                     agent="hallucination",
                     severity="info",

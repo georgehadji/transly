@@ -9,10 +9,10 @@ from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 
 from services.api.auth import require_project_key, security
-from services.shared.db import get_db
 from services.api.main import app
 from services.api.progress import verify_progress_auth
 from services.api.routers.segments import require_project_key_for_document
+from services.shared.db import get_db
 
 
 async def _noop_project_key(
@@ -50,8 +50,9 @@ def client():
     fake_valkey.ping.return_value = True
 
     # Patch Valkey client creation so tests never attempt a real network connection.
-    with patch("services.api.middleware.valkey.from_url", return_value=fake_valkey), \
-         patch("services.api.progress.valkey.from_url", return_value=fake_valkey):
+    with patch(
+        "services.api.middleware.valkey.from_url", return_value=fake_valkey
+    ), patch("services.api.progress.valkey.from_url", return_value=fake_valkey):
         yield TestClient(app)
 
     app.dependency_overrides.clear()

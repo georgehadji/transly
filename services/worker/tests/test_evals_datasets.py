@@ -39,13 +39,13 @@ def test_dataset_schema(filename):
             if not line:
                 continue
             row = json.loads(line)
-            assert set(row) == expected_keys, (
-                f"{filename}:{lineno} keys {set(row)} != {expected_keys}"
-            )
+            assert (
+                set(row) == expected_keys
+            ), f"{filename}:{lineno} keys {set(row)} != {expected_keys}"
             if allowed_labels is not None:
-                assert row["label"] in allowed_labels, (
-                    f"{filename}:{lineno} bad label {row['label']!r}"
-                )
+                assert (
+                    row["label"] in allowed_labels
+                ), f"{filename}:{lineno} bad label {row['label']!r}"
             seen += 1
 
     assert seen > 0, f"{filename} is empty"

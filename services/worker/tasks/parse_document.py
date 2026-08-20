@@ -2,12 +2,12 @@
 
 from uuid import UUID
 
+from services.api.progress import publish_progress
 from services.shared.db import SyncSessionLocal
 from services.shared.models_db import Chapter as ChapterModel
 from services.shared.models_db import Document
 from services.shared.models_db import Project as ProjectModel
 from services.shared.models_db import Segment as SegmentModel
-from services.api.progress import publish_progress
 from services.worker.celery_app import app as celery_app
 from services.worker.parsers.base import normalize_romanian_diacritics
 from services.worker.parsers.parser_factory import ParserFactory
@@ -18,9 +18,13 @@ from services.worker.parsers.segmenter import Segmenter
 def parse_document(self, document_id: str) -> dict:
     """Parse a document and create chapters/segments."""
     with SyncSessionLocal() as session:
-        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
+        document = (
+            session.query(Document).filter(Document.id == UUID(document_id)).first()
+        )
         if not document:
-            publish_progress(document_id, {"type": "error", "message": "Document not found"})
+            publish_progress(
+                document_id, {"type": "error", "message": "Document not found"}
+            )
             return {"error": "Document not found"}
 
         try:

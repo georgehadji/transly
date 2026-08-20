@@ -224,6 +224,7 @@ def tier_for(source: str, target: str) -> ModelTier:
     """Return the (cheap, strong) model tier for a language direction."""
     return MODEL_ROUTES.get((source, target), DEFAULT_TIER)
 
+
 # Tried in order after the model the classifier asked for. One vendor each, so
 # a single provider outage cannot exhaust the chain.
 #

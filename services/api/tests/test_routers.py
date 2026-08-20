@@ -53,8 +53,13 @@ def test_list_projects(client, monkeypatch):
 
     monkeypatch.setattr(auth.settings, "admin_api_key", "test-admin-key")
     project = _project_mock()
-    with patch("services.api.routers.projects.list_projects", new=AsyncMock(return_value=[project])):
-        response = client.get("/projects", headers={"Authorization": "Bearer test-admin-key"})
+    with patch(
+        "services.api.routers.projects.list_projects",
+        new=AsyncMock(return_value=[project]),
+    ):
+        response = client.get(
+            "/projects", headers={"Authorization": "Bearer test-admin-key"}
+        )
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 1
@@ -63,10 +68,17 @@ def test_list_projects(client, monkeypatch):
 
 def test_create_project(client):
     project = _project_mock()
-    with patch("services.api.routers.projects.create_project", new=AsyncMock(return_value=project)):
+    with patch(
+        "services.api.routers.projects.create_project",
+        new=AsyncMock(return_value=project),
+    ):
         response = client.post(
             "/projects",
-            json={"name": "New Project", "source_language": "el", "target_language": "en"},
+            json={
+                "name": "New Project",
+                "source_language": "el",
+                "target_language": "en",
+            },
         )
     assert response.status_code == 201
     data = response.json()
@@ -76,7 +88,9 @@ def test_create_project(client):
 
 def test_get_project(client):
     project = _project_mock()
-    with patch("services.api.routers.projects.get_project", new=AsyncMock(return_value=project)):
+    with patch(
+        "services.api.routers.projects.get_project", new=AsyncMock(return_value=project)
+    ):
         response = client.get(f"/projects/{project.id}")
     assert response.status_code == 200
     assert response.json()["id"] == str(project.id)
@@ -86,8 +100,14 @@ def test_list_documents(client):
     project = _project_mock()
     document = _document_mock(project_id=project.id)
     with (
-        patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-        patch("services.api.routers.documents.list_documents", new=AsyncMock(return_value=[document])),
+        patch(
+            "services.api.routers.documents.get_project",
+            new=AsyncMock(return_value=project),
+        ),
+        patch(
+            "services.api.routers.documents.list_documents",
+            new=AsyncMock(return_value=[document]),
+        ),
     ):
         response = client.get(f"/projects/{project.id}/documents")
     assert response.status_code == 200, response.text
@@ -99,8 +119,14 @@ def test_list_documents(client):
 def test_get_document_not_found(client):
     project = _project_mock()
     with (
-        patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-        patch("services.api.routers.documents.get_document", new=AsyncMock(return_value=None)),
+        patch(
+            "services.api.routers.documents.get_project",
+            new=AsyncMock(return_value=project),
+        ),
+        patch(
+            "services.api.routers.documents.get_document",
+            new=AsyncMock(return_value=None),
+        ),
     ):
         response = client.get(f"/projects/{project.id}/documents/{uuid4()}")
     assert response.status_code == 404
@@ -133,11 +159,19 @@ def test_translate_document_endpoint_triggers_task(client):
     project = _project_mock()
     document = _document_mock(project_id=project.id, status="ready")
     with (
-        patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-        patch("services.api.routers.documents.get_document", new=AsyncMock(return_value=document)),
+        patch(
+            "services.api.routers.documents.get_project",
+            new=AsyncMock(return_value=project),
+        ),
+        patch(
+            "services.api.routers.documents.get_document",
+            new=AsyncMock(return_value=document),
+        ),
         patch("services.worker.celery_app.app.send_task") as mock_send,
     ):
-        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
+        response = client.post(
+            f"/projects/{project.id}/documents/{document.id}/translate"
+        )
     assert response.status_code == 202
     mock_send.assert_called_once()
 
@@ -146,10 +180,18 @@ def test_translate_document_endpoint_wrong_status(client):
     project = _project_mock()
     document = _document_mock(project_id=project.id, status="translating")
     with (
-        patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-        patch("services.api.routers.documents.get_document", new=AsyncMock(return_value=document)),
+        patch(
+            "services.api.routers.documents.get_project",
+            new=AsyncMock(return_value=project),
+        ),
+        patch(
+            "services.api.routers.documents.get_document",
+            new=AsyncMock(return_value=document),
+        ),
     ):
-        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
+        response = client.post(
+            f"/projects/{project.id}/documents/{document.id}/translate"
+        )
     assert response.status_code == 400
 
 
@@ -173,7 +215,10 @@ def test_create_project_rejects_same_source_and_target(client):
 
 def test_create_project_accepts_swedish_and_arabic(client):
     project = _project_mock(source_language="sv", target_language="ar")
-    with patch("services.api.routers.projects.create_project", new=AsyncMock(return_value=project)):
+    with patch(
+        "services.api.routers.projects.create_project",
+        new=AsyncMock(return_value=project),
+    ):
         response = client.post(
             "/projects",
             json={"name": "SV to AR", "source_language": "sv", "target_language": "ar"},

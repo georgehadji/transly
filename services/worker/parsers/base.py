@@ -77,7 +77,7 @@ def _repair_leading_bidi_mark(line: str) -> str:
         return line
 
     indent = line[: len(line) - len(line.lstrip())]
-    body = line[len(indent):]
+    body = line[len(indent) :]
     match = _LEADING_BIDI_MARK.match(body)
     if not match:
         return line

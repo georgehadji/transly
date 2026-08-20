@@ -1,6 +1,5 @@
 """Embedding client for translation memory."""
 
-
 import httpx
 
 from services.api.config import settings
@@ -12,7 +11,9 @@ DEFAULT_EMBEDDING_MODEL = EMBEDDING_MODEL
 
 
 class EmbeddingClient:
-    def __init__(self, api_key: str | None = None, model: str = DEFAULT_EMBEDDING_MODEL):
+    def __init__(
+        self, api_key: str | None = None, model: str = DEFAULT_EMBEDDING_MODEL
+    ):
         self.api_key = api_key or settings.openrouter_api_key
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY is not set")

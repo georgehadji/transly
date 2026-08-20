@@ -28,8 +28,12 @@ async def create_project_endpoint(
     return _project_with_key(project)
 
 
-@router.get("", response_model=list[ProjectResponse], dependencies=[Depends(require_admin_key)])
-async def list_projects_endpoint(db: AsyncSession = Depends(get_db)) -> list[ProjectResponse]:
+@router.get(
+    "", response_model=list[ProjectResponse], dependencies=[Depends(require_admin_key)]
+)
+async def list_projects_endpoint(
+    db: AsyncSession = Depends(get_db),
+) -> list[ProjectResponse]:
     """List every project. Requires the admin key.
 
     This used to be public. Combined with GET /projects/{id}, which hands back

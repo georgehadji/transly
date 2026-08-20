@@ -81,6 +81,10 @@ def test_listing_projects_allows_the_configured_admin_key(client, monkeypatch):
     from services.api import auth
 
     monkeypatch.setattr(auth.settings, "admin_api_key", "correct-admin-key")
-    with patch("services.api.routers.projects.list_projects", new=AsyncMock(return_value=[])):
-        ok = client.get("/projects", headers={"Authorization": "Bearer correct-admin-key"})
+    with patch(
+        "services.api.routers.projects.list_projects", new=AsyncMock(return_value=[])
+    ):
+        ok = client.get(
+            "/projects", headers={"Authorization": "Bearer correct-admin-key"}
+        )
     assert ok.status_code == 200

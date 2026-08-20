@@ -42,7 +42,9 @@ class ConsistencyAgent(QAAgent):
                 )
             )
 
-        flags.extend(self._check_untranslated(source_text, target_text, source_lang, target_lang))
+        flags.extend(
+            self._check_untranslated(source_text, target_text, source_lang, target_lang)
+        )
 
         return flags
 
@@ -85,9 +87,8 @@ class ConsistencyAgent(QAAgent):
 
         if source_lang and target_lang and source_lang.lower() != target_lang.lower():
             detected = dominant_script_language(target)
-            if (
-                detected == source_lang.lower()
-                and not script_matches_language(target, target_lang)
+            if detected == source_lang.lower() and not script_matches_language(
+                target, target_lang
             ):
                 flags.append(
                     QAFlag(

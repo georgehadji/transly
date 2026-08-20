@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from services.api.config import settings
-from services.shared.db import SyncSessionLocal
-from services.shared.models_db import Chapter, Document, GlossaryEntry, Project, Segment
 from services.api.progress import publish_progress
 from services.shared.constants import MAX_TRANSLATION_WORKERS
+from services.shared.db import SyncSessionLocal
 from services.shared.models import tier_for
+from services.shared.models_db import Chapter, Document, GlossaryEntry, Project, Segment
 from services.shared.scripts import has_letters
 from services.worker.agents.base import QAFlag
 from services.worker.agents.combined_judge import JUDGE_BATCH_SIZE, CombinedJudgeAgent
@@ -84,16 +84,18 @@ def translate_document(self, document_id: str) -> dict:
 
     with SyncSessionLocal() as session:
         document = (
-            session.query(Document)
-            .filter(Document.id == UUID(document_id))
-            .first()
+            session.query(Document).filter(Document.id == UUID(document_id)).first()
         )
         if not document:
             return {"error": "Document not found"}
 
-        project = session.query(Project).filter(Project.id == document.project_id).first()
+        project = (
+            session.query(Project).filter(Project.id == document.project_id).first()
+        )
         if not project:
-            publish_progress(document_id, {"type": "error", "message": "Project not found"})
+            publish_progress(
+                document_id, {"type": "error", "message": "Project not found"}
+            )
             return {"error": "Project not found"}
 
         publish_progress(document_id, {"type": "status", "status": "translating"})
@@ -113,7 +115,9 @@ def translate_document(self, document_id: str) -> dict:
 
             chapter_ids = [
                 ch.id
-                for ch in session.query(Chapter).filter(Chapter.document_id == document.id).all()
+                for ch in session.query(Chapter)
+                .filter(Chapter.document_id == document.id)
+                .all()
             ]
             # "failed" is included so a segment that exhausted every provider
             # on a prior run gets one more attempt instead of being stranded.
@@ -197,7 +201,9 @@ def translate_document(self, document_id: str) -> dict:
                 )
     except Exception as exc:
         with SyncSessionLocal() as session:
-            document = session.query(Document).filter(Document.id == UUID(document_id)).first()
+            document = (
+                session.query(Document).filter(Document.id == UUID(document_id)).first()
+            )
             if document:
                 document.status = "failed"
                 session.commit()
@@ -213,7 +219,9 @@ def translate_document(self, document_id: str) -> dict:
         )
 
     with SyncSessionLocal() as session:
-        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
+        document = (
+            session.query(Document).filter(Document.id == UUID(document_id)).first()
+        )
         if document:
             document.status = "reviewing"
             session.commit()
@@ -268,9 +276,7 @@ def translate_with_escalation(
     return result, flags, qa_cost, meta
 
 
-def _try_shortcut(
-    segment: Segment, memo: "TranslationMemo | None"
-) -> bool:
+def _try_shortcut(segment: Segment, memo: "TranslationMemo | None") -> bool:
     """Handle the no-letters and exact-duplicate fast paths.
 
     Returns True if the segment was fully handled (caller should commit and
@@ -513,7 +519,11 @@ def _translate_segment(
 
 def _status_for(flags: list[QAFlag]) -> str:
     """The one place a segment's status is derived from its QA flags."""
-    return "qa_flagged" if any(f.severity in ("error", "warning") for f in flags) else "translated"
+    return (
+        "qa_flagged"
+        if any(f.severity in ("error", "warning") for f in flags)
+        else "translated"
+    )
 
 
 def _qa_flags_payload(flags: list[QAFlag]) -> dict:
@@ -581,7 +591,13 @@ def _judge_pending_segments(
             except Exception as exc:
                 logger.exception("Batch judge failed for %d segments", len(chunk))
                 batch_flags = [
-                    [QAFlag(agent="fluency", severity="info", message=f"QA skipped: {exc}")]
+                    [
+                        QAFlag(
+                            agent="fluency",
+                            severity="info",
+                            message=f"QA skipped: {exc}",
+                        )
+                    ]
                     for _ in chunk
                 ]
 
@@ -597,7 +613,11 @@ def _judge_pending_segments(
             session.commit()
             publish_progress(
                 document_id,
-                {"type": "progress", "current": start + len(chunk), "total": len(segments)},
+                {
+                    "type": "progress",
+                    "current": start + len(chunk),
+                    "total": len(segments),
+                },
             )
 
 

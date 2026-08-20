@@ -40,6 +40,7 @@ def _sanitize_filename(filename: str) -> str:
     base = re.sub(r"_+", "_", base)
     return base
 
+
 ALLOWED_EXTENSIONS = {".docx", ".pdf"}
 ALLOWED_MIME_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -52,11 +53,11 @@ MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100 MB
 # file type" leaves them guessing, so name the conversion instead.
 CONVERTIBLE_EXTENSIONS = {
     ".doc": "Legacy Word (.doc) files are not supported. Open the file in Word "
-            "or LibreOffice and save it as .docx, then upload again.",
+    "or LibreOffice and save it as .docx, then upload again.",
     ".odt": "OpenDocument (.odt) files are not supported. Save the file as "
-            ".docx or export it to PDF, then upload again.",
+    ".docx or export it to PDF, then upload again.",
     ".rtf": "Rich Text (.rtf) files are not supported. Save the file as .docx "
-            "or export it to PDF, then upload again.",
+    "or export it to PDF, then upload again.",
 }
 
 
@@ -212,7 +213,9 @@ async def export_document(
     output_dir = os.path.join(settings.storage_path, str(project_id), "exports")
     os.makedirs(output_dir, exist_ok=True)
     base_name = os.path.splitext(document.filename)[0]
-    output_path = os.path.join(output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx")
+    output_path = os.path.join(
+        output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx"
+    )
 
     # DocxExporter is fully synchronous; run it off the event loop so a
     # book-sized export doesn't stall every other request (including every
@@ -224,4 +227,3 @@ async def export_document(
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         filename=os.path.basename(output_path),
     )
-

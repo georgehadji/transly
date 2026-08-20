@@ -8,11 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.api.config import settings
-from services.shared.models_db import TranslationMemoryEntry
 from services.shared.models import OPENROUTER_RERANK_URL, RERANK_MODELS
+from services.shared.models_db import TranslationMemoryEntry
 from services.worker.embeddings import EmbeddingClient
 
 logger = logging.getLogger(__name__)
+
 
 class TranslationMemory:
     def __init__(
@@ -76,13 +77,15 @@ class TranslationMemory:
 
         candidates = []
         for entry, dist in result:
-            candidates.append({
-                "id": str(entry.id),
-                "source_text": entry.source_text,
-                "target_text": entry.target_text,
-                "distance": float(dist),
-                "approved": bool(entry.approved),
-            })
+            candidates.append(
+                {
+                    "id": str(entry.id),
+                    "source_text": entry.source_text,
+                    "target_text": entry.target_text,
+                    "distance": float(dist),
+                    "approved": bool(entry.approved),
+                }
+            )
 
         return candidates
 
@@ -137,9 +140,7 @@ class TranslationMemory:
             except Exception as exc:
                 logger.warning("Reranker %s failed: %s", model, exc)
 
-        logger.warning(
-            "All rerankers failed; falling back to vector similarity order"
-        )
+        logger.warning("All rerankers failed; falling back to vector similarity order")
         return candidates[:top_n]
 
     def get_examples(

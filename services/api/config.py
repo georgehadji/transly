@@ -16,10 +16,12 @@ MIN_SECRET_KEY_LENGTH = 32
 
 # Values shipped in .env.example and in the class defaults below. Anyone can
 # read them, so a deployment still using one has no secret at all.
-PLACEHOLDER_SECRET_KEYS = frozenset({
-    "change-me",
-    "generate-a-strong-random-secret-key-here",
-})
+PLACEHOLDER_SECRET_KEYS = frozenset(
+    {
+        "change-me",
+        "generate-a-strong-random-secret-key-here",
+    }
+)
 
 
 class Settings(BaseSettings):
@@ -97,7 +99,7 @@ class Settings(BaseSettings):
         if value in PLACEHOLDER_SECRET_KEYS:
             raise ValueError(
                 "SECRET_KEY is still the example placeholder. Generate one with "
-                "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"` "
+                '`python -c "import secrets; print(secrets.token_urlsafe(48))"` '
                 "and set it in .env. Note that changing it invalidates every "
                 "existing project API key."
             )
@@ -111,7 +113,9 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         """CORS origins as a list, parsed from the comma-separated setting."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
 
 
 settings = Settings()

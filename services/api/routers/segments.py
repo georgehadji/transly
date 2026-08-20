@@ -21,9 +21,7 @@ MAX_TARGET_TEXT_LENGTH = 10_000
 
 
 class SegmentUpdate(BaseModel):
-    target_text: str | None = Field(
-        None, max_length=MAX_TARGET_TEXT_LENGTH
-    )
+    target_text: str | None = Field(None, max_length=MAX_TARGET_TEXT_LENGTH)
     status: SegmentStatus | None = None
 
 
@@ -127,10 +125,7 @@ async def update_segment(
 
     # Record feedback for self-learning
     actions: list[str] = []
-    if (
-        update.target_text is not None
-        and update.target_text != original_target
-    ):
+    if update.target_text is not None and update.target_text != original_target:
         actions.append("edit")
     if update.status is not None and update.status != original_status:
         actions.append(update.status)

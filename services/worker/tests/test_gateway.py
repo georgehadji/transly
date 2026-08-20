@@ -83,7 +83,9 @@ def test_openrouter_cost_does_not_truncate_to_zero():
 
 def test_deepl_failure_falls_back_to_openrouter():
     gateway = TranslationGateway(deepl=_FailingDeepL(), openrouter=_StubOpenRouter())
-    result = gateway.translate("text", "el", "en", provider="deepl", model="openai/gpt-4o")
+    result = gateway.translate(
+        "text", "el", "en", provider="deepl", model="openai/gpt-4o"
+    )
     assert result.model == "openai/gpt-4o"
 
 
@@ -208,9 +210,7 @@ def test_circuit_breaker_survives_concurrent_failures():
     from services.worker.router.gateway import CircuitBreaker
 
     breaker = CircuitBreaker(failure_threshold=1000)
-    threads = [
-        threading.Thread(target=breaker.record_failure) for _ in range(200)
-    ]
+    threads = [threading.Thread(target=breaker.record_failure) for _ in range(200)]
     for t in threads:
         t.start()
     for t in threads:

@@ -199,7 +199,9 @@ def test_qa_pipeline_returns_flags_and_accumulated_cost():
     contribute zero, LLM-backed agents contribute their last judge call."""
     from services.worker.agents.pipeline import QAPipeline
 
-    fluency = FluencyAgent(client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0001))
+    fluency = FluencyAgent(
+        client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0001)
+    )
     hallucination = HallucinationAgent(
         client=_StubClient("NO. Nothing added.", cost_usd=0.0002)
     )

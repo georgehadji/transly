@@ -16,7 +16,18 @@ MAX_TRANSLATION_WORKERS = 12
 # - the few-shot example carries the difficulty. Start at 0.10, tune per pair.
 TM_ROUTE_DOWN_THRESHOLD = 0.10
 
-SUPPORTED_LANGUAGES: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi", "es"}
+SUPPORTED_LANGUAGES: set[str] = {
+    "el",
+    "en",
+    "sv",
+    "ar",
+    "ko",
+    "zh",
+    "ro",
+    "fr",
+    "mi",
+    "es",
+}
 
 # Languages DeepL can translate between in Transly. Verified against DeepL's
 # /languages endpoint rather than assumed: it accepts ZH, KO, RO and FR as

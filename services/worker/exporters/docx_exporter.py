@@ -26,9 +26,7 @@ class DocxExporter:
 
     def export(self, document_id: UUID, output_path: str) -> str:
         document = (
-            self.session.query(Document)
-            .filter(Document.id == document_id)
-            .first()
+            self.session.query(Document).filter(Document.id == document_id).first()
         )
         if not document:
             raise ValueError("Document not found")

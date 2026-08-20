@@ -114,7 +114,9 @@ def test_combined_judge_treats_an_empty_target_as_an_error():
     client = _StubClient("unused")
     flags = CombinedJudgeAgent(client=client).check("s", "", "el", "en")
     assert client.calls == 0
-    assert flags == [QAFlag(agent="fluency", severity="error", message="Target text is empty")]
+    assert flags == [
+        QAFlag(agent="fluency", severity="error", message="Target text is empty")
+    ]
 
 
 def test_line_after_falls_back_to_the_whole_reply():
@@ -226,7 +228,9 @@ def test_batch_judge_falls_back_when_the_whole_call_fails():
             raise RuntimeError("provider down")
 
     client = _Boom()
-    results = CombinedJudgeAgent(client=client).check_batch([("a", "a")] * 2, "el", "zh")
+    results = CombinedJudgeAgent(client=client).check_batch(
+        [("a", "a")] * 2, "el", "zh"
+    )
     assert client.calls == 3
     assert all(f.severity == "info" for flags in results for f in flags)
 

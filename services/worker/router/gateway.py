@@ -156,9 +156,7 @@ class TranslationGateway:
         """Translate with fallback chain."""
         if provider == "deepl" and self.deepl_breaker.can_execute():
             try:
-                result = self.deepl.translate(
-                    source_text, source_lang, target_lang
-                )
+                result = self.deepl.translate(source_text, source_lang, target_lang)
                 self.deepl_breaker.record_success()
                 return TranslationResult(
                     text=result.text,

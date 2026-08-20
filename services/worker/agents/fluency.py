@@ -11,7 +11,9 @@ from services.worker.router.prompts import _sanitize_user_text
 class FluencyAgent(QAAgent):
     name = "fluency"
 
-    def __init__(self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL):
+    def __init__(
+        self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL
+    ):
         self.client = client or OpenRouterClient()
         self.model = model
         # Per-thread: the agent is shared across the worker's translation

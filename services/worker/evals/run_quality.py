@@ -87,11 +87,13 @@ def _score_batch(
     this makes the judge side of the harness consistent with it.
     """
     letters = [_candidate_label(candidates, i) for i in range(len(candidates))]
-    block = "\n".join(f"Candidate {letter}: {text}" for letter, text in zip(letters, candidates))
+    block = "\n".join(
+        f"Candidate {letter}: {text}" for letter, text in zip(letters, candidates)
+    )
     prompt = (
         f"Source ({target_lang} target):\n{source}\n\n{block}\n\n"
-        "Reply as JSON: [{\"candidate\": \"A\", \"adequacy\": 1-5, "
-        "\"fluency\": 1-5}, ...]"
+        'Reply as JSON: [{"candidate": "A", "adequacy": 1-5, '
+        '"fluency": 1-5}, ...]'
     )
     response = client.translate(
         model=judge_model,
@@ -197,9 +199,7 @@ def main() -> None:
     failures: dict[str, int] = defaultdict(int)
     done = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = {
-            pool.submit(score_case, i, case): i for i, case in enumerate(pairs)
-        }
+        futures = {pool.submit(score_case, i, case): i for i, case in enumerate(pairs)}
         for future in as_completed(futures):
             case_scores, failed = future.result()
             for model, pair in case_scores:

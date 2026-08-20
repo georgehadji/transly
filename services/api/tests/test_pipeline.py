@@ -37,15 +37,30 @@ def test_upload_document_enqueues_parse_task(client):
     with tempfile.TemporaryDirectory() as tmpdir:
         with (
             patch("services.api.config.settings.storage_path", tmpdir),
-            patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-            patch("services.api.routers.documents.create_document", new=AsyncMock(return_value=document)),
-            patch("services.api.routers.documents.magic.from_file", return_value="application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            patch(
+                "services.api.routers.documents.get_project",
+                new=AsyncMock(return_value=project),
+            ),
+            patch(
+                "services.api.routers.documents.create_document",
+                new=AsyncMock(return_value=document),
+            ),
+            patch(
+                "services.api.routers.documents.magic.from_file",
+                return_value="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
             patch("services.worker.celery_app.app.send_task") as mock_send,
         ):
             file_content = b"PK\x03\x04" + b"\x00" * 26  # minimal docx-like bytes
             response = client.post(
                 f"/projects/{project.id}/documents",
-                files={"file": ("test.docx", BytesIO(file_content), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+                files={
+                    "file": (
+                        "test.docx",
+                        BytesIO(file_content),
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    )
+                },
             )
 
     assert response.status_code == 202
@@ -59,11 +74,19 @@ def test_translate_document_enqueues_translation_task(client):
     document = _document_mock(project.id, status="ready")
 
     with (
-        patch("services.api.routers.documents.get_project", new=AsyncMock(return_value=project)),
-        patch("services.api.routers.documents.get_document", new=AsyncMock(return_value=document)),
+        patch(
+            "services.api.routers.documents.get_project",
+            new=AsyncMock(return_value=project),
+        ),
+        patch(
+            "services.api.routers.documents.get_document",
+            new=AsyncMock(return_value=document),
+        ),
         patch("services.worker.celery_app.app.send_task") as mock_send,
     ):
-        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
+        response = client.post(
+            f"/projects/{project.id}/documents/{document.id}/translate"
+        )
 
     assert response.status_code == 202
     mock_send.assert_called_once()
