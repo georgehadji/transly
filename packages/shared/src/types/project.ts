@@ -14,6 +14,25 @@ export const SUPPORTED_LANGUAGES = [
   "fr",
   "mi",
   "es",
+  // Added from the Hy-MT2 (Tencent) 33-language coverage list, routed
+  // through OpenRouter rather than DeepL - see DEEPL_SUPPORTED in
+  // services/shared/constants.py.
+  "ja",
+  "de",
+  "it",
+  "pt",
+  "ru",
+  "tr",
+  "th",
+  "vi",
+  "hi",
+  "pl",
+  "cs",
+  "nl",
+  "uk",
+  "he",
+  "fa",
+  "ur",
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -29,9 +48,25 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   fr: "French (Français)",
   mi: "Māori (Te Reo Māori)",
   es: "Spanish (Español)",
+  ja: "Japanese (日本語)",
+  de: "German (Deutsch)",
+  it: "Italian (Italiano)",
+  pt: "Portuguese (Português)",
+  ru: "Russian (Русский)",
+  tr: "Turkish (Türkçe)",
+  th: "Thai (ไทย)",
+  vi: "Vietnamese (Tiếng Việt)",
+  hi: "Hindi (हिन्दी)",
+  pl: "Polish (Polski)",
+  cs: "Czech (Čeština)",
+  nl: "Dutch (Nederlands)",
+  uk: "Ukrainian (Українська)",
+  he: "Hebrew (עברית)",
+  fa: "Persian (فارسی)",
+  ur: "Urdu (اردو)",
 };
 
-export const RTL_LANGUAGES: readonly string[] = ["ar"];
+export const RTL_LANGUAGES: readonly string[] = ["ar", "he", "fa", "ur"];
 
 export const projectStatusSchema = z.enum([
   "draft",

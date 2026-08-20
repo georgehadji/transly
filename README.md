@@ -44,7 +44,7 @@ Built for long-form work — books, not strings. A 2,000-segment manuscript is t
 - Tauri desktop shell wrapping the web build
 - DOCX export reconstructed from translated segments
 
-**Languages** — Greek (`el`), English (`en`), Swedish (`sv`), Arabic (`ar`), Korean (`ko`), Simplified Chinese (`zh`), Romanian (`ro`), French (`fr`), Māori (`mi`), Spanish (`es`). Adding another is a defined, tested procedure — see [Adding a language](#adding-a-language).
+**Languages** — Greek (`el`), English (`en`), Swedish (`sv`), Arabic (`ar`), Korean (`ko`), Simplified Chinese (`zh`), Romanian (`ro`), French (`fr`), Māori (`mi`), Spanish (`es`), Japanese (`ja`), German (`de`), Italian (`it`), Portuguese (`pt`), Russian (`ru`), Turkish (`tr`), Thai (`th`), Vietnamese (`vi`), Hindi (`hi`), Polish (`pl`), Czech (`cs`), Dutch (`nl`), Ukrainian (`uk`), Hebrew (`he`), Persian (`fa`), Urdu (`ur`). Adding another is a defined, tested procedure — see [Adding a language](#adding-a-language).
 
 ---
 

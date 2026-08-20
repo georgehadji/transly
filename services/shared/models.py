@@ -305,6 +305,15 @@ MODEL_PRICING: dict[str, tuple[float, float]] = {
     "google/gemini-3.7-flash:batch": (0.1875, 0.9375),
     "deepseek/deepseek-v4-pro-0813": (0.435, 0.87),
     "x-ai/grok-4.6": (2.00, 6.00),
+    # Tencent's Hy-MT2 translation-specialised family, added 2026-08-20 for
+    # the 16 languages newly added to SUPPORTED_LANGUAGES (see constants.py).
+    # Pricing supplied by the user from their OpenRouter dashboard rather than
+    # fetched live - openrouter.ai is blocked by this session's egress policy.
+    # Not yet wired into TRANSLATION_MODEL_CHEAP/STRONG, MODEL_ROUTES,
+    # TRANSLATION_FALLBACK_MODELS, or QA_JUDGE_MODEL until blind-judged
+    # against the incumbents the way every other route in this file was.
+    "tencent/hy-mt2-1.8b": (0.044, 0.177),
+    "tencent/hy-mt2-30b-a3b": (0.074, 0.295),
 }
 
 # Charged when a model is missing from the table, so an unknown model is never
