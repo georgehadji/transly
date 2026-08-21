@@ -1,0 +1,33 @@
+---
+name: infra
+description: Map of infra/ — Docker Compose (dev + prod) and nginx config — plus the root build/CI files (ci.yml, package.json, turbo.json, ruff.toml, .env.example). Use when changing deployment, CI, compose services, nginx, or environment variables.
+---
+
+# infra/ + root build & CI files
+
+## infra/
+
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | Dev stack: `postgres` (pgvector pg16), `valkey` (8), `api`, `worker` (celery `-c 2`). Build context is the **repo root** (`..`). All ports published to host; API fixed at 8000. `env_file: ../.env` is mandatory (compose fails without it) and explicit `environment:` entries override it. Storage is a host bind mount `../storage:/app/storage` shared api↔worker. Hardcoded `transly/transly/transly` creds — dev only. |
+| `docker-compose.prod.yml` | Prod stack: same four + `nginx:alpine`. **Only nginx publishes a port (80:80)** — DB/Valkey/API reachable solely on the Docker network. Worker `-c 4`, `restart: unless-stopped`. Required host env with **no default**: `POSTGRES_PASSWORD`, `CORS_ORIGINS`, `SECRET_KEY` — unset password silently yields a broken `DATABASE_URL`; pre-flight with `docker compose -f infra/docker-compose.prod.yml config`. Storage is named volume `transly_storage`. No TLS anywhere. |
+| `nginx.conf` | Full nginx config (mounted over `/etc/nginx/nginx.conf`, ro). Proxies everything to `upstream api:8000`. Rate limit `120r/m burst=20` — duplicates the API's own Valkey limiter at the same nominal rate. `client_max_body_size 100M` must track `MAX_UPLOAD_SIZE_MB`. Security headers at `http` level. **No SSE tuning** (`proxy_buffering off`/long timeouts absent) — long-lived progress streams may buffer or die at the 60s default. |
+
+## Root files
+
+| File | Purpose |
+|---|---|
+| `.github/workflows/ci.yml` | Two independent parallel jobs. `python`: pgvector+valkey service containers → pip install both requirements → `alembic upgrade head` → `ruff check services` (pinned `ruff==0.16.1`, keep in step with `ruff.toml`) → full pytest. `SECRET_KEY` must be ≥32 chars even for migrations (config validates at import). `node`: pnpm install → lint → test → build (builds the web export and the desktop **Vite** app — never the Tauri bundle or Rust). `pnpm/action-setup@v4` deliberately has no `version:` — `package.json#packageManager` is authoritative and setting both errors. |
+| `package.json` | Root scripts delegate to Turbo; `db:up`/`db:down` wrap the dev compose. `packageManager: pnpm@9.0.0` is what CI uses. Gotcha: `dev:api` starts the whole compose stack (incl. containerized api) then a host uvicorn on the same port 8000 — port clash if containers come up. |
+| `pnpm-workspace.yaml` | `apps/*` + `packages/*` only — `services/` is deliberately outside the JS workspace. |
+| `turbo.json` | Turbo 2 (`tasks` key). `build` → `^build`, outputs `.next/**`, `dist/**`; `test` depends on `build`; `lint` never cached. |
+| `ruff.toml` | `line-length = 100`; rule set pinned explicitly (`E4,E7,E9,F,I,UP`) because ruff defaults shift between releases — pair with the CI-pinned version. `extend-immutable-calls` for FastAPI DI is pre-staged for bugbear even though `B` isn't currently selected. |
+| `.env.example` | Template for the required `.env`: provider keys, both DB URLs (asyncpg + psycopg), three Valkey logical DBs (0=cache/1=broker/2=results), storage, `SECRET_KEY` (≥32 chars, rotating it invalidates every project API key), optional `ADMIN_API_KEY` (unset → list route 404s), CORS, `MAX_UPLOAD_SIZE_MB=100`. Gotcha: `POSTGRES_PASSWORD`/`USER`/`DB` needed by prod compose are **not** in this template. |
+| `AGENTS.md` | Short agent guide. **Language list is stale** (says 5 languages) — treat `CLAUDE.md` and `services/shared/constants.py` as authoritative. |
+
+## Sync points
+
+- nginx `client_max_body_size` ↔ `MAX_UPLOAD_SIZE_MB` ↔ the hardcoded 100MB in `services/api/routers/documents.py`.
+- Ruff version in ci.yml ↔ `ruff.toml` comment.
+- `CORS_ORIGINS` ↔ wherever the web app is served ↔ Tauri CSP.
+- Known open item from docs/plans: Docker hardening (pinned digests, trivy) was planned (fix-plan 5.2) and never done.

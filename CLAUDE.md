@@ -2,6 +2,24 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Where to go for each task — folder skills
+
+Every major folder has a skill in `.claude/skills/` documenting its contents, per-file purposes, and gotchas. **Load the matching skill before working in a folder** — they record traps (regex-scraped lockstep tests, inverted middleware order, `metadata_` vs `metadata`) that are invisible from the code alone.
+
+| Task involves… | Folder | Skill |
+|---|---|---|
+| UI pages/components, React Query, API client, SSE consumption, project-key caching | `apps/web` | `apps-web` |
+| Desktop bundle, Tauri config/CSP, Rust crate | `apps/desktop` | `apps-desktop` |
+| TS language lists, zod schemas, status enums, API response types | `packages/shared` | `packages-shared` |
+| Shared React components (Button), Tailwind purging | `packages/ui` | `packages-ui` |
+| Endpoints, auth, middleware, rate limiting, uploads/exports, migrations, API tests | `services/api` | `services-api` |
+| Model ids/pricing/routes, Python language constants, ORM models, DB engines, script detection | `services/shared` | `services-shared` |
+| Translation pipeline, routing, gateway/circuit breakers, QA agents, parsers, TM, corpus, evals, worker tests | `services/worker` | `services-worker` |
+| Docker Compose, nginx, CI workflow, root build files, env vars | `infra` + root | `infra` |
+| Design plans, rejected patterns, measured research (tokens, Arabic PDFs) | `docs` | `docs` |
+
+Cross-cutting tasks load several: adding a language touches `services-shared`, `packages-shared`, `services-worker` (classifier aliases + script rules), and possibly `apps-web`; a new endpoint usually touches `services-api` and `packages-shared` (response types) and `apps-web` (client). Before proposing architectural changes, check `docs` — several patterns were already evaluated and rejected with documented reversal triggers.
+
 ## Commands
 
 ### Monorepo (pnpm + Turbo)
@@ -69,7 +87,7 @@ Requires touching multiple files in lockstep — don't just add to one constants
 1. `services/shared/constants.py` (`SUPPORTED_LANGUAGES`, `LANGUAGE_NAMES`, `LANGUAGE_LABELS`) and `packages/shared/src/types/project.ts`.
 2. If DeepL supports it, add to `DEEPL_SUPPORTED` and add a mapping in `services/worker/router/clients/deepl.py`.
 3. If RTL, add to `RTL_LANGUAGES` in both the Python and TS constants files.
-4. Extend `SegmentClassifier._script_matches_language` (`services/worker/router/classifier.py`) with a script-detection rule for the new language.
+4. Add a script-detection rule in `services/shared/scripts.py` (shared by the classifier and QA's ConsistencyAgent) unless the language is Latin-script, which the generic branch already accepts. Also add normalization aliases in `SegmentClassifier.normalize_language_code` (`services/worker/router/classifier.py`).
 5. Update/add tests, then run the backend suite.
 
 ### Middleware/security stack (`services/api/middleware.py`, applied in `main.py`)
