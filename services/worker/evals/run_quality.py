@@ -87,9 +87,7 @@ def _score_batch(
     this makes the judge side of the harness consistent with it.
     """
     letters = [_candidate_label(candidates, i) for i in range(len(candidates))]
-    block = "\n".join(
-        f"Candidate {letter}: {text}" for letter, text in zip(letters, candidates)
-    )
+    block = "\n".join(f"Candidate {letter}: {text}" for letter, text in zip(letters, candidates))
     prompt = (
         f"Source ({target_lang} target):\n{source}\n\n{block}\n\n"
         'Reply as JSON: [{"candidate": "A", "adequacy": 1-5, '

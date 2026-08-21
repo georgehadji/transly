@@ -41,9 +41,7 @@ def _run_hallucination(rows: list[dict], client: OpenRouterClient, model: str) -
     agent = HallucinationAgent(client=client, model=model)
     tp = fp = tn = fn = 0
     for row in rows:
-        flags = agent.check(
-            row["source"], row["target"], source_lang="ar", target_lang="el"
-        )
+        flags = agent.check(row["source"], row["target"], source_lang="ar", target_lang="el")
         flagged = any(f.severity == "error" for f in flags)
         expected = row["label"] == "YES"
         if flagged and expected:
@@ -66,9 +64,7 @@ def _run_fluency(rows: list[dict], client: OpenRouterClient, model: str) -> dict
     agent = FluencyAgent(client=client, model=model)
     tp = fp = tn = fn = 0
     for row in rows:
-        flags = agent.check(
-            row["source"], row["target"], source_lang="el", target_lang="en"
-        )
+        flags = agent.check(row["source"], row["target"], source_lang="el", target_lang="en")
         flagged = any(f.severity in ("error", "warning") for f in flags)
         expected = row["label"] == "POOR"
         if flagged and expected:
@@ -101,8 +97,7 @@ def main() -> None:
         f"({sum(r['label'] == 'YES' for r in hallucination)} YES)"
     )
     print(
-        f"fluency set: {len(fluency)} cases "
-        f"({sum(r['label'] == 'POOR' for r in fluency)} POOR)"
+        f"fluency set: {len(fluency)} cases " f"({sum(r['label'] == 'POOR' for r in fluency)} POOR)"
     )
     print()
 

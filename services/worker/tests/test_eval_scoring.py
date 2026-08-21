@@ -31,8 +31,7 @@ def test_score_batch_returns_none_for_a_row_missing_a_field_instead_of_raising()
     ThreadPoolExecutor run - on a 50-case run this discarded the ~20 cases
     still in flight along with the network spend already paid for them."""
     client = _client_returning(
-        '[{"candidate": "A", "fluency": 4}, '
-        '{"candidate": "B", "adequacy": 3, "fluency": 3}]'
+        '[{"candidate": "A", "fluency": 4}, ' '{"candidate": "B", "adequacy": 3, "fluency": 3}]'
     )
     scores = _score_batch(client, "judge-model", "source", "en", ["cand a", "cand b"])
     assert scores == [None, (3.0, 3.0)]

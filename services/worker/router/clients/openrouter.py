@@ -153,11 +153,7 @@ class OpenRouterClient:
 
         raise last_error or RuntimeError("OpenRouter request failed")
 
-    def _estimate_cost(
-        self, model: str, prompt_tokens: int, completion_tokens: int
-    ) -> float:
+    def _estimate_cost(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
         """Estimate spend in USD. Rates live in services.shared.models."""
         input_price, output_price = MODEL_PRICING.get(model, FALLBACK_MODEL_PRICING)
-        return (
-            prompt_tokens * input_price + completion_tokens * output_price
-        ) / 1_000_000
+        return (prompt_tokens * input_price + completion_tokens * output_price) / 1_000_000

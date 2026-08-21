@@ -36,9 +36,7 @@ def test_docx_parser():
     try:
         ast = ParserFactory.parse(path)
         assert len(ast.chapters) >= 1
-        assert any(
-            "test paragraph" in p.text for ch in ast.chapters for p in ch.paragraphs
-        )
+        assert any("test paragraph" in p.text for ch in ast.chapters for p in ch.paragraphs)
     finally:
         os.remove(path)
 
@@ -226,15 +224,9 @@ def test_heading_detection_fires_for_script_without_case():
     text = "المقدمة"
     block = _block(text, 200, 220)
     # Body text uses the median size; the heading is clearly larger.
-    assert (
-        parser._is_likely_heading(text, block, font_size=24.0, median_font_size=14.0)
-        is True
-    )
+    assert parser._is_likely_heading(text, block, font_size=24.0, median_font_size=14.0) is True
     # Same text at body size is not a heading.
-    assert (
-        parser._is_likely_heading(text, block, font_size=14.0, median_font_size=14.0)
-        is False
-    )
+    assert parser._is_likely_heading(text, block, font_size=14.0, median_font_size=14.0) is False
     # Long text is never a heading regardless of size.
     assert (
         parser._is_likely_heading(
@@ -322,9 +314,7 @@ def test_arabic_book_detects_arabic_headings():
 
     parser = PdfParser()
     ast = parser.parse(_arabic_book_path(), max_pages=20)
-    headings = [
-        p.text for ch in ast.chapters for p in ch.paragraphs if p.style == "heading"
-    ]
+    headings = [p.text for ch in ast.chapters for p in ch.paragraphs if p.style == "heading"]
     assert any(script_matches_language(h, "ar") for h in headings)
 
 

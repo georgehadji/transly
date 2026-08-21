@@ -64,9 +64,7 @@ class SegmentClassifier:
             # method would have returned anyway.
             return TranslationStrategy(provider="deepl", model=tier.cheap)
 
-        close_tm_match = (
-            tm_distance is not None and tm_distance < TM_ROUTE_DOWN_THRESHOLD
-        )
+        close_tm_match = tm_distance is not None and tm_distance < TM_ROUTE_DOWN_THRESHOLD
         if self._is_complex(text) and not close_tm_match:
             return TranslationStrategy(provider="openrouter", model=tier.strong)
 

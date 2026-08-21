@@ -57,9 +57,7 @@ def test_list_projects(client, monkeypatch):
         "services.api.routers.projects.list_projects",
         new=AsyncMock(return_value=[project]),
     ):
-        response = client.get(
-            "/projects", headers={"Authorization": "Bearer test-admin-key"}
-        )
+        response = client.get("/projects", headers={"Authorization": "Bearer test-admin-key"})
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 1
@@ -88,9 +86,7 @@ def test_create_project(client):
 
 def test_get_project(client):
     project = _project_mock()
-    with patch(
-        "services.api.routers.projects.get_project", new=AsyncMock(return_value=project)
-    ):
+    with patch("services.api.routers.projects.get_project", new=AsyncMock(return_value=project)):
         response = client.get(f"/projects/{project.id}")
     assert response.status_code == 200
     assert response.json()["id"] == str(project.id)
@@ -169,9 +165,7 @@ def test_translate_document_endpoint_triggers_task(client):
         ),
         patch("services.worker.celery_app.app.send_task") as mock_send,
     ):
-        response = client.post(
-            f"/projects/{project.id}/documents/{document.id}/translate"
-        )
+        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
     assert response.status_code == 202
     mock_send.assert_called_once()
 
@@ -189,9 +183,7 @@ def test_translate_document_endpoint_wrong_status(client):
             new=AsyncMock(return_value=document),
         ),
     ):
-        response = client.post(
-            f"/projects/{project.id}/documents/{document.id}/translate"
-        )
+        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
     assert response.status_code == 400
 
 

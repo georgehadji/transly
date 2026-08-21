@@ -20,13 +20,9 @@ MODEL_ID = re.compile(
     r"""["'](?:openai|anthropic|google|qwen|deepseek|cohere|voyageai|nvidia|"""
     r"""meta-llama|mistralai)/[a-zA-Z0-9._:-]+["']"""
 )
-PROVIDER_URL = re.compile(
-    r"""["']https://(?:openrouter\.ai|[a-z-]*\.?deepl\.com)[^"']*["']"""
-)
+PROVIDER_URL = re.compile(r"""["']https://(?:openrouter\.ai|[a-z-]*\.?deepl\.com)[^"']*["']""")
 # os.getenv("...KEY"), which should come from Settings instead.
-RAW_KEY_READ = re.compile(
-    r"""os\.(?:getenv|environ)\w*\(\s*["'][A-Z_]*(?:KEY|SECRET|TOKEN)["']"""
-)
+RAW_KEY_READ = re.compile(r"""os\.(?:getenv|environ)\w*\(\s*["'][A-Z_]*(?:KEY|SECRET|TOKEN)["']""")
 
 
 def _python_sources() -> list[Path]:
@@ -54,9 +50,10 @@ def test_source_of_truth_module_exists():
 
 def test_no_model_ids_outside_the_source_of_truth():
     offenders = _offenders(MODEL_ID)
-    assert not offenders, (
-        "Model ids must be defined in services/shared/models.py and imported:\n  "
-        + "\n  ".join(offenders)
+    assert (
+        not offenders
+    ), "Model ids must be defined in services/shared/models.py and imported:\n  " + "\n  ".join(
+        offenders
     )
 
 
@@ -73,15 +70,14 @@ def test_no_raw_credential_reads():
 
 def test_no_provider_urls_outside_the_source_of_truth():
     offenders = _offenders(PROVIDER_URL)
-    assert not offenders, (
-        "Provider endpoints must be defined in services/shared/models.py:\n  "
-        + "\n  ".join(offenders)
+    assert (
+        not offenders
+    ), "Provider endpoints must be defined in services/shared/models.py:\n  " + "\n  ".join(
+        offenders
     )
 
 
-@pytest.mark.parametrize(
-    "name", ["MODEL_PRICING", "TRANSLATION_FALLBACK_MODELS", "RERANK_MODELS"]
-)
+@pytest.mark.parametrize("name", ["MODEL_PRICING", "TRANSLATION_FALLBACK_MODELS", "RERANK_MODELS"])
 def test_every_referenced_model_has_a_home(name):
     from services.shared import models
 
@@ -91,9 +87,7 @@ def test_every_referenced_model_has_a_home(name):
 def test_fallback_models_are_priced():
     from services.shared import models
 
-    unpriced = [
-        m for m in models.TRANSLATION_FALLBACK_MODELS if m not in models.MODEL_PRICING
-    ]
+    unpriced = [m for m in models.TRANSLATION_FALLBACK_MODELS if m not in models.MODEL_PRICING]
     assert not unpriced, f"Fallback models missing from MODEL_PRICING: {unpriced}"
 
 
@@ -106,9 +100,7 @@ def test_selected_models_are_priced():
         "QA_JUDGE_MODEL",
     ):
         model = getattr(models, name)
-        assert (
-            model in models.MODEL_PRICING
-        ), f"{name} ({model}) missing from MODEL_PRICING"
+        assert model in models.MODEL_PRICING, f"{name} ({model}) missing from MODEL_PRICING"
 
 
 def test_routed_model_tiers_are_priced():
@@ -138,9 +130,7 @@ def test_supported_languages_match_the_ts_list():
     yields a project the UI offers and the backend rejects (or vice versa)."""
     from services.shared.constants import LANGUAGE_LABELS, SUPPORTED_LANGUAGES
 
-    ts_path = (
-        SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
-    )
+    ts_path = SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
     ts_source = ts_path.read_text(encoding="utf-8")
 
     match = re.search(r"SUPPORTED_LANGUAGES = \[(.*?)\] as const", ts_source, re.DOTALL)
@@ -164,13 +154,9 @@ def test_segment_status_enum_matches_the_ts_schema():
     in the DB, absent from the enum meant to describe it."""
     from services.shared.schemas import SegmentStatus
 
-    ts_path = (
-        SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
-    )
+    ts_path = SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
     ts_source = ts_path.read_text(encoding="utf-8")
-    match = re.search(
-        r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)", ts_source, re.DOTALL
-    )
+    match = re.search(r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)", ts_source, re.DOTALL)
     assert match, "segmentStatusSchema not found in project.ts"
     ts_values = set(re.findall(r'"(\w+)"', match.group(1)))
 

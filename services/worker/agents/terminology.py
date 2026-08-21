@@ -26,9 +26,7 @@ class TerminologyAgent(QAAgent):
                 continue
 
             if re.search(rf"\b{re.escape(source_term)}\b", source_text, re.IGNORECASE):
-                if not re.search(
-                    rf"\b{re.escape(target_term)}\b", target_text, re.IGNORECASE
-                ):
+                if not re.search(rf"\b{re.escape(target_term)}\b", target_text, re.IGNORECASE):
                     flags.append(
                         QAFlag(
                             agent=self.name,

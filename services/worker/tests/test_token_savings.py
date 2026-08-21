@@ -114,9 +114,7 @@ def test_combined_judge_treats_an_empty_target_as_an_error():
     client = _StubClient("unused")
     flags = CombinedJudgeAgent(client=client).check("s", "", "el", "en")
     assert client.calls == 0
-    assert flags == [
-        QAFlag(agent="fluency", severity="error", message="Target text is empty")
-    ]
+    assert flags == [QAFlag(agent="fluency", severity="error", message="Target text is empty")]
 
 
 def test_line_after_falls_back_to_the_whole_reply():
@@ -158,9 +156,7 @@ def test_system_message_carries_a_cache_breakpoint():
 def test_batch_judge_makes_one_call_for_many_segments():
     """The judge's 280 fixed tokens are the bulk of per-segment boilerplate.
     Sending them once per batch is the entire saving."""
-    client = _StubClient(
-        "\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 6))
-    )
+    client = _StubClient("\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 6)))
     agent = CombinedJudgeAgent(client=client)
     results = agent.check_batch([("s", "t")] * 5, "el", "zh")
     assert client.calls == 1
@@ -168,9 +164,7 @@ def test_batch_judge_makes_one_call_for_many_segments():
 
 
 def test_batch_judge_sends_the_rules_once_not_per_segment():
-    client = _StubClient(
-        "\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 4))
-    )
+    client = _StubClient("\n".join(f"[{i}] FABRICATION: NO | FLUENCY: GOOD" for i in range(1, 4)))
     CombinedJudgeAgent(client=client).check_batch([("s", "t")] * 3, "el", "zh")
     assert client.prompts[0].count("NOT fabrication") == 1
 
@@ -180,9 +174,7 @@ def test_batch_judge_matches_verdicts_by_marker_not_position():
     client = _StubClient(
         "[2] FABRICATION: YES | FLUENCY: GOOD\n[1] FABRICATION: NO | FLUENCY: GOOD"
     )
-    results = CombinedJudgeAgent(client=client).check_batch(
-        [("a", "a"), ("b", "b")], "el", "zh"
-    )
+    results = CombinedJudgeAgent(client=client).check_batch([("a", "a"), ("b", "b")], "el", "zh")
     assert results[0] == []
     assert [f.agent for f in results[1]] == ["hallucination"]
 
@@ -210,9 +202,7 @@ def test_batch_judge_falls_back_for_items_the_model_skipped():
             return _R()
 
     client = _Partial()
-    results = CombinedJudgeAgent(client=client).check_batch(
-        [("a", "a"), ("b", "b")], "el", "zh"
-    )
+    results = CombinedJudgeAgent(client=client).check_batch([("a", "a"), ("b", "b")], "el", "zh")
     assert client.calls == 2, "the unanswered item must be re-judged individually"
     assert results[0] == []
     assert [f.agent for f in results[1]] == ["fluency"]
@@ -228,9 +218,7 @@ def test_batch_judge_falls_back_when_the_whole_call_fails():
             raise RuntimeError("provider down")
 
     client = _Boom()
-    results = CombinedJudgeAgent(client=client).check_batch(
-        [("a", "a")] * 2, "el", "zh"
-    )
+    results = CombinedJudgeAgent(client=client).check_batch([("a", "a")] * 2, "el", "zh")
     assert client.calls == 3
     assert all(f.severity == "info" for flags in results for f in flags)
 

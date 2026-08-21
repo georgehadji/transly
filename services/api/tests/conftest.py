@@ -50,9 +50,9 @@ def client():
     fake_valkey.ping.return_value = True
 
     # Patch Valkey client creation so tests never attempt a real network connection.
-    with patch(
-        "services.api.middleware.valkey.from_url", return_value=fake_valkey
-    ), patch("services.api.progress.valkey.from_url", return_value=fake_valkey):
+    with patch("services.api.middleware.valkey.from_url", return_value=fake_valkey), patch(
+        "services.api.progress.valkey.from_url", return_value=fake_valkey
+    ):
         yield TestClient(app)
 
     app.dependency_overrides.clear()

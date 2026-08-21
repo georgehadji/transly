@@ -72,9 +72,7 @@ def test_deepl_cost_scales_with_length():
 
 def test_openrouter_cost_does_not_truncate_to_zero():
     # A sub-milli-cent call used to become 0 via int(); it should round instead.
-    gateway = TranslationGateway(
-        deepl=_StubDeepL(), openrouter=_StubOpenRouter(cost_usd=0.000006)
-    )
+    gateway = TranslationGateway(deepl=_StubDeepL(), openrouter=_StubOpenRouter(cost_usd=0.000006))
     result = gateway.translate(
         "text", "el", "en", provider="openrouter", model="openai/gpt-4o-mini"
     )
@@ -83,9 +81,7 @@ def test_openrouter_cost_does_not_truncate_to_zero():
 
 def test_deepl_failure_falls_back_to_openrouter():
     gateway = TranslationGateway(deepl=_FailingDeepL(), openrouter=_StubOpenRouter())
-    result = gateway.translate(
-        "text", "el", "en", provider="deepl", model="openai/gpt-4o"
-    )
+    result = gateway.translate("text", "el", "en", provider="deepl", model="openai/gpt-4o")
     assert result.model == "openai/gpt-4o"
 
 
@@ -114,9 +110,7 @@ def test_dead_deepl_routes_to_the_pairs_tier_not_the_fallback_head():
     strategy = SegmentClassifier().classify("A short simple sentence.", "en", "zh")
     assert strategy.provider == "deepl", "this test is about the DeepL path"
 
-    gateway = TranslationGateway(
-        deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter()
-    )
+    gateway = TranslationGateway(deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter())
     result = gateway.translate(
         "A short simple sentence.",
         "en",
@@ -146,9 +140,7 @@ def test_gateway_never_sends_the_literal_deepl_to_openrouter():
             attempted.append(model)
             return super().translate(model, system_prompt, user_prompt)
 
-    gateway = TranslationGateway(
-        deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter()
-    )
+    gateway = TranslationGateway(deepl=_FailingDeepL(), openrouter=_RecordingOpenRouter())
     result = gateway.translate("text", "el", "en", provider="deepl", model="deepl")
 
     assert "deepl" not in attempted
@@ -301,8 +293,7 @@ def test_half_open_denies_concurrent_probes_under_real_thread_contention():
         t.join()
 
     assert sum(granted) == 1, (
-        f"expected exactly one probe granted across 50 concurrent callers, "
-        f"got {sum(granted)}"
+        f"expected exactly one probe granted across 50 concurrent callers, " f"got {sum(granted)}"
     )
 
 
@@ -348,6 +339,5 @@ def test_dead_deepl_stops_being_tried_after_the_breaker_opens():
     # 3 = CircuitBreaker.failure_threshold. Without fail-fast each of these
     # would also have burned 1+2+4s of backoff.
     assert deepl_calls["n"] == 3, (
-        f"DeepL was called {deepl_calls['n']} times; the breaker should have "
-        "opened after 3"
+        f"DeepL was called {deepl_calls['n']} times; the breaker should have " "opened after 3"
     )

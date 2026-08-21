@@ -42,9 +42,7 @@ def load(path: str) -> dict[str, str]:
     return verses
 
 
-def align(
-    source: dict[str, str], target: dict[str, str], min_chars: int = 15
-) -> list[dict]:
+def align(source: dict[str, str], target: dict[str, str], min_chars: int = 15) -> list[dict]:
     """Inner-join two verse maps on the reference.
 
     Very short verses are dropped: a two-word verse retrieved as a few-shot
