@@ -64,8 +64,10 @@ infra/volumes/
 # Tauri
 target/
 
-# Agent tooling state (machine-local; not part of the product)
-.claude/
+# Agent tooling state (machine-local; not part of the product) — but folder
+# skills under .claude/skills are shared documentation and ARE committed.
+.claude/*
+!.claude/skills/
 .reasonix/
 
 # Next.js
