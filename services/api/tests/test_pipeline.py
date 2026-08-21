@@ -84,9 +84,7 @@ def test_translate_document_enqueues_translation_task(client):
         ),
         patch("services.worker.celery_app.app.send_task") as mock_send,
     ):
-        response = client.post(
-            f"/projects/{project.id}/documents/{document.id}/translate"
-        )
+        response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
 
     assert response.status_code == 202
     mock_send.assert_called_once()

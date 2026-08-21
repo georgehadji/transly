@@ -11,9 +11,7 @@ from services.worker.router.prompts import _sanitize_user_text
 class FluencyAgent(QAAgent):
     name = "fluency"
 
-    def __init__(
-        self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL
-    ):
+    def __init__(self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL):
         self.client = client or OpenRouterClient()
         self.model = model
         # Per-thread: the agent is shared across the worker's translation
@@ -59,9 +57,7 @@ class FluencyAgent(QAAgent):
                 user_prompt=prompt,
             )
             # D1: attribute judge spend; stub clients report zero.
-            self._local.cost_milli_cents = round(
-                getattr(response, "cost_usd", 0.0) * 100_000
-            )
+            self._local.cost_milli_cents = round(getattr(response, "cost_usd", 0.0) * 100_000)
             if verdict(response.text, ("GOOD", "OKAY", "POOR")) == "POOR":
                 return [
                     QAFlag(

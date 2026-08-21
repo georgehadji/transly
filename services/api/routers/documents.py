@@ -102,8 +102,7 @@ async def upload_document(
     if ext not in ALLOWED_EXTENSIONS:
         hint = CONVERTIBLE_EXTENSIONS.get(ext)
         detail = (
-            f"Unsupported file type: {ext}. "
-            f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+            f"Unsupported file type: {ext}. " f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
         )
         if hint:
             detail = f"{detail}. {hint}"
@@ -213,9 +212,7 @@ async def export_document(
     output_dir = os.path.join(settings.storage_path, str(project_id), "exports")
     os.makedirs(output_dir, exist_ok=True)
     base_name = os.path.splitext(document.filename)[0]
-    output_path = os.path.join(
-        output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx"
-    )
+    output_path = os.path.join(output_dir, f"{base_name}_translated_{uuid4().hex[:8]}.docx")
 
     # DocxExporter is fully synchronous; run it off the event loop so a
     # book-sized export doesn't stall every other request (including every

@@ -23,9 +23,7 @@ router = APIRouter(
 )
 
 
-@router.post(
-    "", response_model=GlossaryEntryResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("", response_model=GlossaryEntryResponse, status_code=status.HTTP_201_CREATED)
 async def create_entry(
     project_id: UUID,
     data: GlossaryEntryCreate,

@@ -115,9 +115,7 @@ class PdfParser(DocumentParser):
                 font_sizes.append(statistics.median(sizes) if sizes else None)
             pages.append((page.rect.height, blocks, font_sizes))
 
-        repeated = repeated_margin_blocks(
-            [(height, blocks) for height, blocks, _ in pages]
-        )
+        repeated = repeated_margin_blocks([(height, blocks) for height, blocks, _ in pages])
 
         for page_idx, (page_height, blocks, font_sizes) in enumerate(pages):
             body_sizes = [s for s in font_sizes if s]
@@ -130,9 +128,7 @@ class PdfParser(DocumentParser):
                 # B1: drop a repeated margin block only when THIS occurrence
                 # also sits in the band - a body-block match (however unlikely
                 # the normalised text) must never be removed for repeating.
-                if _normalise_margin_text(text) in repeated and _in_margin_band(
-                    block, page_height
-                ):
+                if _normalise_margin_text(text) in repeated and _in_margin_band(block, page_height):
                     continue
 
                 is_heading = self._is_likely_heading(

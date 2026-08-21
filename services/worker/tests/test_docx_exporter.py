@@ -77,9 +77,7 @@ def _session_with_one_segment(target_text: str) -> _FakeSession:
     doc_id = uuid4()
     chapter_id = uuid4()
     document = _FakeDocument(id=doc_id)
-    chapters = [
-        _FakeChapter(id=chapter_id, document_id=doc_id, index=0, title="Chapter 1")
-    ]
+    chapters = [_FakeChapter(id=chapter_id, document_id=doc_id, index=0, title="Chapter 1")]
     segments = [
         _FakeSegment(
             id=uuid4(),

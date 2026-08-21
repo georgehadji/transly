@@ -159,14 +159,10 @@ def test_close_tm_match_forces_the_cheap_tier(classifier):
     it to the strong tier."""
     complex_text = "Line one\nLine two\nLine three\nLine four\nLine five"
 
-    close = classifier.classify(
-        complex_text, source_lang="el", target_lang="en", tm_distance=0.05
-    )
+    close = classifier.classify(complex_text, source_lang="el", target_lang="en", tm_distance=0.05)
     assert close.model == _DEFAULT_CHEAP_MODEL
 
-    far = classifier.classify(
-        complex_text, source_lang="el", target_lang="en", tm_distance=0.20
-    )
+    far = classifier.classify(complex_text, source_lang="el", target_lang="en", tm_distance=0.20)
     assert far.model == _DEFAULT_STRONG_MODEL
 
     unknown = classifier.classify(
@@ -305,9 +301,7 @@ def test_spanish_targets_route_to_deepl(classifier, source):
     """en->es and el->es are the pairs Spanish was added for. Both sides are
     DeepL-supported, so a simple segment must not reach an LLM."""
     text = (
-        "This is a simple English sentence."
-        if source == "en"
-        else "Αυτή είναι μια απλή πρόταση."
+        "This is a simple English sentence." if source == "en" else "Αυτή είναι μια απλή πρόταση."
     )
     strategy = classifier.classify(text, source_lang=source, target_lang="es")
     assert strategy.provider == "deepl"
@@ -380,9 +374,7 @@ def test_normalize_language_code_handles_maori(raw, expected):
 def test_maori_is_latin_script_so_it_passes_the_script_check(classifier):
     """Maori is Latin with macrons, so it needs no new script rule - but the
     macrons must not trip the letter check."""
-    assert classifier._script_matches_language(
-        "Ko te reo Māori te reo rangatira.", "mi"
-    )
+    assert classifier._script_matches_language("Ko te reo Māori te reo rangatira.", "mi")
     assert classifier._script_matches_language("He aha te mea nui o te ao?", "mi")
 
 

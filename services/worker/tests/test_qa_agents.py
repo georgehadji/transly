@@ -75,9 +75,7 @@ def test_hallucination_agent_does_not_flag_paraphrase():
     agent = HallucinationAgent(
         client=_StubClient('NO. "crown of divine wisdom" is present in the source.')
     )
-    flags = agent.check(
-        "تاجُ الحكمة الإلهيّة", "Το στέμμα της θείας σοφίας", "ar", "el"
-    )
+    flags = agent.check("تاجُ الحكمة الإلهيّة", "Το στέμμα της θείας σοφίας", "ar", "el")
     assert flags == []
 
 
@@ -199,12 +197,8 @@ def test_qa_pipeline_returns_flags_and_accumulated_cost():
     contribute zero, LLM-backed agents contribute their last judge call."""
     from services.worker.agents.pipeline import QAPipeline
 
-    fluency = FluencyAgent(
-        client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0001)
-    )
-    hallucination = HallucinationAgent(
-        client=_StubClient("NO. Nothing added.", cost_usd=0.0002)
-    )
+    fluency = FluencyAgent(client=_StubClient("GOOD. Reads naturally.", cost_usd=0.0001))
+    hallucination = HallucinationAgent(client=_StubClient("NO. Nothing added.", cost_usd=0.0002))
     pipeline = QAPipeline(agents=[fluency, hallucination])
 
     flags, cost = pipeline.run(

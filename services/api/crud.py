@@ -90,9 +90,7 @@ async def get_glossary_entry(db: AsyncSession, entry_id: UUID) -> GlossaryEntry 
     return result.scalar_one_or_none()
 
 
-async def list_glossary_entries(
-    db: AsyncSession, project_id: UUID
-) -> list[GlossaryEntry]:
+async def list_glossary_entries(db: AsyncSession, project_id: UUID) -> list[GlossaryEntry]:
     result = await db.execute(
         select(GlossaryEntry)
         .where(GlossaryEntry.project_id == project_id)

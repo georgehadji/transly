@@ -83,19 +83,13 @@ def translate_document(self, document_id: str) -> dict:
     qa_pipeline = QAPipeline()
 
     with SyncSessionLocal() as session:
-        document = (
-            session.query(Document).filter(Document.id == UUID(document_id)).first()
-        )
+        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
         if not document:
             return {"error": "Document not found"}
 
-        project = (
-            session.query(Project).filter(Project.id == document.project_id).first()
-        )
+        project = session.query(Project).filter(Project.id == document.project_id).first()
         if not project:
-            publish_progress(
-                document_id, {"type": "error", "message": "Project not found"}
-            )
+            publish_progress(document_id, {"type": "error", "message": "Project not found"})
             return {"error": "Project not found"}
 
         publish_progress(document_id, {"type": "status", "status": "translating"})
@@ -104,20 +98,15 @@ def translate_document(self, document_id: str) -> dict:
 
         try:
             glossary_entries = (
-                session.query(GlossaryEntry)
-                .filter(GlossaryEntry.project_id == project.id)
-                .all()
+                session.query(GlossaryEntry).filter(GlossaryEntry.project_id == project.id).all()
             )
             glossary_terms = [
-                {"source": e.source_term, "target": e.target_term}
-                for e in glossary_entries
+                {"source": e.source_term, "target": e.target_term} for e in glossary_entries
             ]
 
             chapter_ids = [
                 ch.id
-                for ch in session.query(Chapter)
-                .filter(Chapter.document_id == document.id)
-                .all()
+                for ch in session.query(Chapter).filter(Chapter.document_id == document.id).all()
             ]
             # "failed" is included so a segment that exhausted every provider
             # on a prior run gets one more attempt instead of being stranded.
@@ -201,9 +190,7 @@ def translate_document(self, document_id: str) -> dict:
                 )
     except Exception as exc:
         with SyncSessionLocal() as session:
-            document = (
-                session.query(Document).filter(Document.id == UUID(document_id)).first()
-            )
+            document = session.query(Document).filter(Document.id == UUID(document_id)).first()
             if document:
                 document.status = "failed"
                 session.commit()
@@ -219,9 +206,7 @@ def translate_document(self, document_id: str) -> dict:
         )
 
     with SyncSessionLocal() as session:
-        document = (
-            session.query(Document).filter(Document.id == UUID(document_id)).first()
-        )
+        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
         if document:
             document.status = "reviewing"
             session.commit()
@@ -416,9 +401,7 @@ def _execute_and_persist(
             target_language,
             glossary=glossary_terms,
         )
-        timings["qa"] = (
-            timings.get("qa", 0.0) + (time.perf_counter() - stage_started) * 1000
-        )
+        timings["qa"] = timings.get("qa", 0.0) + (time.perf_counter() - stage_started) * 1000
         return flags, cost
 
     # Escalation asks QA whether to retry on the strong tier, so it cannot run
@@ -500,9 +483,7 @@ def _translate_segment(
             session.commit()
             return
 
-        plan = _plan_segment(
-            tm, project_id, segment, source_language, target_language, classifier
-        )
+        plan = _plan_segment(tm, project_id, segment, source_language, target_language, classifier)
         _execute_and_persist(
             segment,
             plan,
@@ -519,20 +500,13 @@ def _translate_segment(
 
 def _status_for(flags: list[QAFlag]) -> str:
     """The one place a segment's status is derived from its QA flags."""
-    return (
-        "qa_flagged"
-        if any(f.severity in ("error", "warning") for f in flags)
-        else "translated"
-    )
+    return "qa_flagged" if any(f.severity in ("error", "warning") for f in flags) else "translated"
 
 
 def _qa_flags_payload(flags: list[QAFlag]) -> dict:
     """The one place a segment's stored qa_flags dict is built from flags."""
     return {
-        "flags": [
-            {"agent": f.agent, "severity": f.severity, "message": f.message}
-            for f in flags
-        ],
+        "flags": [{"agent": f.agent, "severity": f.severity, "message": f.message} for f in flags],
         "has_errors": any(f.severity == "error" for f in flags),
         "has_warnings": any(f.severity == "warning" for f in flags),
     }

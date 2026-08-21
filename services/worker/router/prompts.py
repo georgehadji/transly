@@ -58,9 +58,7 @@ def build_translation_prompt(
         user_parts.append("Follow the style of these similar examples:\n")
         for ex in tm_examples:
             user_parts.append(f"Source: {_sanitize_user_text(ex['source_text'])}")
-            user_parts.append(
-                f"Translation: {_sanitize_user_text(ex['target_text'])}\n"
-            )
+            user_parts.append(f"Translation: {_sanitize_user_text(ex['target_text'])}\n")
         user_parts.append("")
 
     user_parts.append(_wrap_text(source_text))

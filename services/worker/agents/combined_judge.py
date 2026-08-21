@@ -27,9 +27,7 @@ _SYSTEM = (
 )
 
 
-def _build_prompt(
-    source_text: str, target_text: str, source_lang: str, target_lang: str
-) -> str:
+def _build_prompt(source_text: str, target_text: str, source_lang: str, target_lang: str) -> str:
     """Ask both questions over one copy of the texts.
 
     The fabrication wording is carried over verbatim from HallucinationAgent,
@@ -63,9 +61,7 @@ def _build_prompt(
 JUDGE_BATCH_SIZE = 20
 
 
-def _build_batch_prompt(
-    items: list[tuple[str, str]], source_lang: str, target_lang: str
-) -> str:
+def _build_batch_prompt(items: list[tuple[str, str]], source_lang: str, target_lang: str) -> str:
     """One copy of the rules, then every pair numbered.
 
     The rules are 280 of the 359 boilerplate tokens a segment costs. Emitting
@@ -143,9 +139,7 @@ def _line_after(response: str, label: str) -> str:
 class CombinedJudgeAgent(QAAgent):
     name = "combined_judge"
 
-    def __init__(
-        self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL
-    ):
+    def __init__(self, client: OpenRouterClient | None = None, model: str = QA_JUDGE_MODEL):
         self.client = client or OpenRouterClient()
         self.model = model
         # Per-thread: one agent instance is shared across the worker's
@@ -196,11 +190,7 @@ class CombinedJudgeAgent(QAAgent):
 
         results: list[list[QAFlag]] = [[] for _ in items]
         for i in empties:
-            results[i] = [
-                QAFlag(
-                    agent="fluency", severity="error", message="Target text is empty"
-                )
-            ]
+            results[i] = [QAFlag(agent="fluency", severity="error", message="Target text is empty")]
         if not judgeable:
             return results
 
@@ -213,9 +203,7 @@ class CombinedJudgeAgent(QAAgent):
                     [pair for _, pair in judgeable], source_lang, target_lang
                 ),
             )
-            self._local.cost_milli_cents = round(
-                getattr(response, "cost_usd", 0.0) * 100_000
-            )
+            self._local.cost_milli_cents = round(getattr(response, "cost_usd", 0.0) * 100_000)
             verdicts = _parse_batch(response.text or "", len(judgeable))
         except Exception:
             # Whole batch failed: fall back to individual checks so one bad
@@ -224,9 +212,7 @@ class CombinedJudgeAgent(QAAgent):
 
         for (original_index, pair), line in zip(judgeable, verdicts):
             if line is None:
-                results[original_index] = self.check(
-                    pair[0], pair[1], source_lang, target_lang
-                )
+                results[original_index] = self.check(pair[0], pair[1], source_lang, target_lang)
             else:
                 results[original_index] = self._flags_from_verdict(line)
         return results
@@ -244,23 +230,15 @@ class CombinedJudgeAgent(QAAgent):
         if not target_text:
             # Matches the split agents: fluency treats an empty target as an
             # error, hallucination has nothing to audit.
-            return [
-                QAFlag(
-                    agent="fluency", severity="error", message="Target text is empty"
-                )
-            ]
+            return [QAFlag(agent="fluency", severity="error", message="Target text is empty")]
 
         try:
             response = self.client.translate(
                 model=self.model,
                 system_prompt=_SYSTEM,
-                user_prompt=_build_prompt(
-                    source_text, target_text, source_lang, target_lang
-                ),
+                user_prompt=_build_prompt(source_text, target_text, source_lang, target_lang),
             )
-            self._local.cost_milli_cents = round(
-                getattr(response, "cost_usd", 0.0) * 100_000
-            )
+            self._local.cost_milli_cents = round(getattr(response, "cost_usd", 0.0) * 100_000)
         except Exception as e:
             return [
                 QAFlag(

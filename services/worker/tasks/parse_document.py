@@ -18,13 +18,9 @@ from services.worker.parsers.segmenter import Segmenter
 def parse_document(self, document_id: str) -> dict:
     """Parse a document and create chapters/segments."""
     with SyncSessionLocal() as session:
-        document = (
-            session.query(Document).filter(Document.id == UUID(document_id)).first()
-        )
+        document = session.query(Document).filter(Document.id == UUID(document_id)).first()
         if not document:
-            publish_progress(
-                document_id, {"type": "error", "message": "Document not found"}
-            )
+            publish_progress(document_id, {"type": "error", "message": "Document not found"})
             return {"error": "Document not found"}
 
         try:
@@ -43,9 +39,7 @@ def parse_document(self, document_id: str) -> dict:
                 .scalar()
             )
             normalize = (
-                normalize_romanian_diacritics
-                if source_language == "ro"
-                else lambda text: text
+                normalize_romanian_diacritics if source_language == "ro" else lambda text: text
             )
 
             total_segments = 0
