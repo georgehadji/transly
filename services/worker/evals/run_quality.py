@@ -211,13 +211,13 @@ def main() -> None:
     print("\nmodel\tmean adequacy\tmean fluency\t#cases\tfailed")
     for model in args.models:
         rows = scores.get(model, [])
-        failed = failures.get(model, 0)
+        failed_count = failures.get(model, 0)
         if not rows:
-            print(f"{model}\t-\t-\t0\t{failed}")
+            print(f"{model}\t-\t-\t0\t{failed_count}")
             continue
         mean_adeq = sum(r[0] for r in rows) / len(rows)
         mean_flu = sum(r[1] for r in rows) / len(rows)
-        print(f"{model}\t{mean_adeq:.2f}\t{mean_flu:.2f}\t{len(rows)}\t{failed}")
+        print(f"{model}\t{mean_adeq:.2f}\t{mean_flu:.2f}\t{len(rows)}\t{failed_count}")
 
     # A model that silently drops requests is unusable regardless of how well
     # its surviving answers score, so the failure column must never be read as
