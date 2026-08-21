@@ -3,6 +3,7 @@
 import logging
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from uuid import UUID
@@ -225,8 +226,8 @@ def translate_document(self, document_id: str) -> dict:
 
 def translate_with_escalation(
     *,
-    run_translate: callable,
-    run_qa: callable,
+    run_translate: Callable[[str], TranslationResult],
+    run_qa: Callable[[TranslationResult], tuple[list[QAFlag], int]],
     policy: EscalationPolicy,
     strong_model: str,
     initial_model: str,
