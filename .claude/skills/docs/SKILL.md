@@ -11,6 +11,7 @@ Two subfolders: `plans/` (design/remediation documents) and `research/` (measure
 
 | Document | Status | What it holds |
 |---|---|---|
+| `execution-plan.md` | **Current — the ordered work list** | PR order for every open `consistency-remediation.md` item, a measured test/lint baseline, five added findings (N1–N5), and the owner decisions (D1–D5) that block specific items. Start here; follow its references for diagnoses. |
 | `transly-implementation-plan.md` | **Historical/aspirational** — the original greenfield spec | MVP goals, per-module design patterns, phases 1–10. Many specifics never shipped as written (LangGraph, OAuth2/JWT, event sourcing, TipTap); model names superseded by `services/shared/models.py`. Read for rationale/intent only. |
 | `transly-fix-plan.md` | **Historical, largely completed** | Post-review remediation: correctness, security, Alembic, circuit breakers, CI. Only notable open item: 5.2 Docker hardening (non-root/pinned digests/trivy — still not in compose files). |
 | `architecture-remediation.md` | **Historical — essentially fully executed** | Phase 0–2 fixes (circuit-breaker race, `failed` status, ORM move to shared kernel). Line-number references are pre-refactor and invalid. The **"Deliberately not doing" section retains live value**: each rejected pattern (provider Protocol, internal API, DI container…) is paired with the trigger that would reverse it. |

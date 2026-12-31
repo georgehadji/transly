@@ -158,8 +158,7 @@ Run infrastructure in Docker and the Python services on the host:
 ```bash
 docker compose -f infra/docker-compose.yml up -d postgres valkey
 
-pip install -r services/api/requirements.txt
-pip install -r services/worker/requirements.txt
+pip install -r requirements-dev.txt
 
 cd services/api && alembic upgrade head && cd ../..
 
@@ -178,7 +177,10 @@ If port 5432 is already taken, `POSTGRES_PORT=5433 docker compose -f infra/docke
 ```bash
 pnpm test                                                  # JS/TS via Turbo
 python -m pytest services/api/tests services/worker/tests -v
+ruff check services
 ```
+
+The backend tests set their own dummy keys, so they need neither a `.env` nor running containers.
 
 CI runs ruff plus the full backend suite against live Postgres and Valkey service containers, and lints, tests, and builds the frontend.
 

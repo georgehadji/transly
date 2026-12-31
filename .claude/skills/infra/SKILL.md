@@ -17,17 +17,18 @@ description: Map of infra/ — Docker Compose (dev + prod) and nginx config — 
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/ci.yml` | Two independent parallel jobs. `python`: pgvector+valkey service containers → pip install both requirements → `alembic upgrade head` → `ruff check services` (pinned `ruff==0.16.1`, keep in step with `ruff.toml`) → full pytest. `SECRET_KEY` must be ≥32 chars even for migrations (config validates at import). `node`: pnpm install → lint → test → build (builds the web export and the desktop **Vite** app — never the Tauri bundle or Rust). `pnpm/action-setup@v4` deliberately has no `version:` — `package.json#packageManager` is authoritative and setting both errors. |
+| `.github/workflows/ci.yml` | Two independent parallel jobs. `python`: pgvector+valkey service containers → `pip install -r requirements-dev.txt` → `alembic upgrade head` → `ruff check services` → full pytest. `SECRET_KEY` must be ≥32 chars even for migrations (config validates at import). `node`: pnpm install → lint → test → build (builds the web export and the desktop **Vite** app — never the Tauri bundle or Rust). `pnpm/action-setup@v4` deliberately has no `version:` — `package.json#packageManager` is authoritative and setting both errors. |
 | `package.json` | Root scripts delegate to Turbo; `db:up`/`db:down` wrap the dev compose. `packageManager: pnpm@9.0.0` is what CI uses. Gotcha: `dev:api` starts the whole compose stack (incl. containerized api) then a host uvicorn on the same port 8000 — port clash if containers come up. |
 | `pnpm-workspace.yaml` | `apps/*` + `packages/*` only — `services/` is deliberately outside the JS workspace. |
 | `turbo.json` | Turbo 2 (`tasks` key). `build` → `^build`, outputs `.next/**`, `dist/**`; `test` depends on `build`; `lint` never cached. |
-| `ruff.toml` | `line-length = 100`; rule set pinned explicitly (`E4,E7,E9,F,I,UP`) because ruff defaults shift between releases — pair with the CI-pinned version. `extend-immutable-calls` for FastAPI DI is pre-staged for bugbear even though `B` isn't currently selected. |
+| `requirements-dev.txt` | Both services' runtime requirements plus pytest and the pinned `ruff==0.16.1`. The one install for local checks and CI; the Docker images use only the per-service files. |
+| `ruff.toml` | `line-length = 100`; rule set pinned explicitly (`E4,E7,E9,F,I,UP`) because ruff defaults shift between releases — pair with the version in `requirements-dev.txt` (0.17.6 reports 11 extra findings). `extend-immutable-calls` for FastAPI DI is pre-staged for bugbear even though `B` isn't currently selected. |
 | `.env.example` | Template for the required `.env`: provider keys, both DB URLs (asyncpg + psycopg), three Valkey logical DBs (0=cache/1=broker/2=results), storage, `SECRET_KEY` (≥32 chars, rotating it invalidates every project API key), optional `ADMIN_API_KEY` (unset → list route 404s), CORS, `MAX_UPLOAD_SIZE_MB=100`. Gotcha: `POSTGRES_PASSWORD`/`USER`/`DB` needed by prod compose are **not** in this template. |
 | `AGENTS.md` | Short agent guide. **Language list is stale** (says 5 languages) — treat `CLAUDE.md` and `services/shared/constants.py` as authoritative. |
 
 ## Sync points
 
 - nginx `client_max_body_size` ↔ `MAX_UPLOAD_SIZE_MB` ↔ the hardcoded 100MB in `services/api/routers/documents.py`.
-- Ruff version in ci.yml ↔ `ruff.toml` comment.
+- Ruff version in `requirements-dev.txt` ↔ `ruff.toml` rule set.
 - `CORS_ORIGINS` ↔ wherever the web app is served ↔ Tauri CSP.
 - Known open item from docs/plans: Docker hardening (pinned digests, trivy) was planned (fix-plan 5.2) and never done.

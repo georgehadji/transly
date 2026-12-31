@@ -3,7 +3,7 @@
 # run: ruff 0.16 turned on flake8-bugbear, SIM, RET and others by default and
 # broke a build that had passed under 0.15.
 #
-# Pair this with the pinned version in .github/workflows/ci.yml.
+# Pair this with the pinned version in requirements-dev.txt.
 
 line-length = 100
 

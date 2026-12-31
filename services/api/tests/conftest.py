@@ -1,5 +1,6 @@
 """Shared test fixtures and overrides for the API."""
 
+import os
 from unittest.mock import MagicMock, patch
 from uuid import UUID
 
@@ -7,6 +8,13 @@ import pytest
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
+
+# Dummy values so the suite needs no .env, and never reaches a paid provider
+# when there is one. Set before any services import: Settings reads them once.
+# Kept in step with services/worker/tests/conftest.py.
+os.environ.setdefault("SECRET_KEY", "test-secret-key-not-used-outside-tests-0123456789")
+os.environ.setdefault("OPENROUTER_API_KEY", "test-openrouter-key")
+os.environ.setdefault("DEEPL_API_KEY", "test-deepl-key")
 
 from services.api.auth import require_project_key, security
 from services.api.main import app

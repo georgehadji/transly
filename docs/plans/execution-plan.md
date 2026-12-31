@@ -1,0 +1,105 @@
+# Execution Plan — fix everything, keep the architecture
+
+Drafted 2026-12-09 against `main` @ `2692694`.
+
+This is the ordered work list. It does not restate diagnoses:
+`consistency-remediation.md` (2026-08-21) holds the finding, files, diff shape and
+check for every item numbered `0.x`–`3.x` below. This document adds a verified
+baseline, five findings that plan missed (`N1`–`N5`), and a commit order.
+
+## Baseline (measured, Windows 11, Python 3.12.10)
+
+| Check | Result |
+|---|---|
+| `consistency-remediation.md` items still open | All spot-checked items are open: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1.2, 1.3, 1.4, 2.1, 2.3, 3.1, 3.5 (migrate-in-`CMD`). No commit since the plan touches them. |
+| Backend suite, CI env vars set | 343 passed, 2 skipped |
+| Backend suite, only `SECRET_KEY` set | 5 failed (`OPENROUTER_API_KEY is not set`) — see N2 |
+| Backend suite, fresh Windows venv | Does not import: `failed to find libmagic` — see N1 |
+| `ruff check services` (local 0.17.6) | 11 findings: 7 × `UP017`, 4 × `UP042` — see N3 |
+| `ruff check services` (CI-pinned 0.16.1) | Clean |
+| Frontend lint / build | Green. `pnpm test` runs no tests (3.4). |
+| CI | **Not verified.** The earlier plan reports Actions assigns no runners. |
+
+## Architecture rules every change must hold
+
+From `transly-optimization-plan.md` §2 and the two "Deliberately not doing" lists.
+
+1. `services/shared` depends on nothing outside itself. (2.1 removes the one violation.)
+2. Model ids and pricing live only in `services/shared/models.py`.
+3. Settings and secrets are read only through `Settings`.
+4. API and worker never import each other's internals. (2.2 narrows the residue.)
+5. Module paradigms stay as the table in `consistency-remediation.md` records:
+   parsers Strategy + Factory, agents fail-soft chain, router Strategy/Facade,
+   tasks plain staged functions, dashboard inline read model.
+6. Rejected patterns stay rejected unless their trigger fires: provider
+   `Protocol`, internal API, DI container, fail-closed limiter, SSE transport
+   rewrite, generated status enums, dashboard service layer.
+7. No diff changes translation output, routing tiers or prompt text.
+
+## New findings
+
+### N1 — Backend cannot be imported on Windows — **done (PR 1)**
+`python-magic` needs a system `libmagic`; Windows has none, and the README
+supports Windows explicitly (`-P solo`). `services/api/requirements.txt` now
+installs `python-magic-bin` on Windows instead.
+
+### N2 — Five worker tests need a provider key the docs do not mention — **done (PR 1)**
+`EmbeddingClient` raises without `OPENROUTER_API_KEY`. Both `tests/conftest.py`
+files now set dummy keys before importing `services`. They are not in a shared
+parent `conftest.py` because environment variables override `.env`, so dummy
+values there would break the live evals in `services/worker/evals`.
+
+### N3 — Lint result depends on which ruff is installed — **done (PR 1)**
+CI pinned `ruff==0.16.1` inline and nothing pinned it for developers. The pin
+moved to `requirements-dev.txt`, which CI installs too. The 11 findings come only
+from 0.17.6, so no source change was needed. When upgrading ruff: `UP017` is a
+safe autofix, but ignore `UP042`, because `StrEnum` changes the `str()` and
+`format()` output of the status enums.
+
+### N4 — Pydantic protected-namespace warnings
+Fields `model_used` and `model_performance` collide with the `model_`
+namespace. Set `model_config = ConfigDict(protected_namespaces=())` on those two
+schemas. Do not rename the fields; they are API contract.
+**Check:** suite runs with zero `UserWarning`.
+
+### N5 — Stale docs beyond 3.6
+- `package.json` description says "Greek-English"; 26 languages are supported.
+- `CLAUDE.md` names one reranker, `README.md` a five-model chain. Reconcile both
+  to `services/shared/models.py`.
+
+## Order of work
+
+One PR per row. Gate for every PR: backend suite green, `ruff check services`
+clean, `pnpm lint && pnpm build` green.
+
+| PR | Items | Why here |
+|---|---|---|
+| 1 (done) | N1, N2, N3, split `requirements-dev.txt` (from 3.5) | CI is reported dead, so the local gate must be trustworthy first. |
+| 2 | 0.5, 0.4, 0.3, 0.6 | Small, unit-testable correctness fixes. |
+| 3 | 0.2, then 0.1 | Both need the prod compose stack to verify. 0.1 has no unit test; run the `curl -N` smoke check. |
+| 4 | 1.3, 1.4, 1.5 | Guards and one deletion. No decisions needed. |
+| 5 | 1.1 | Generator + drift check. Must precede 3.1. |
+| 6 | 1.2 | Blocked on the data audit (decision D1). |
+| 7 | 2.1 | Alone, pure import move.  |
+| 8 | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
+| 9 | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
+| 10 | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
+| 11 | 3.3 | After decision D3. |
+
+## Decisions needed from the owner
+
+- **D1 (blocks 1.2):** run `SELECT DISTINCT status FROM projects` on production.
+  Any `completed` row turns 1.2 into a data migration.
+- **D2 (2.2 export half):** make DOCX export an async task? It changes the
+  download UX. Default: defer.
+- **D3 (3.3):** delete the unused Vite SPA in `apps/desktop`? Default: delete.
+- **D4 (3.6):** delete `AGENTS.md` in favour of `CLAUDE.md`, or refresh it?
+  Default: delete.
+- **D5 (CI):** enable Actions runners in repository settings. Nothing above can
+  be validated in CI until then.
+
+## Out of scope
+
+- `GET /projects/{id}` key recovery: deliberate; trigger is multi-tenant use.
+- Workstream B (extraction) and the open questions in `transly-optimization-plan.md`: feature work, not fixes.
+- Arabic intra-word spacing: `docs/research/arabic-intra-word-spacing.md` says leave `repair_arabic_text` unchanged.
