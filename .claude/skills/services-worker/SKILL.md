@@ -5,7 +5,7 @@ description: Map of services/worker — Celery tasks, parsers, translation route
 
 # services/worker — Celery worker
 
-Run: `celery -A services.worker.celery_app worker -l info -P solo` (`-P solo` required on Windows). Tests: `python -m pytest services/worker/tests -v` (needs a valid `SECRET_KEY` env — importing anything transitively constructs API `Settings`).
+Run: `celery -A services.worker.celery_app worker -l info -P solo` (`-P solo` required on Windows). Tests: `python -m pytest services/worker/tests -v` (importing anything transitively constructs API `Settings`, so `tests/conftest.py` sets dummy keys first; `evals/` has no such defaults because it needs the real ones).
 
 ## Top level
 

@@ -17,7 +17,7 @@ Async SQLAlchemy + Pydantic v2. Run: `uvicorn services.api.main:app --reload --p
 | `middleware.py` | `SecurityHeadersMiddleware`, `RateLimitMiddleware` (Valkey INCR+TTL per IP/min, **fails open** on any exception), `RequestLoggingMiddleware`. Keys on `request.client.host` deliberately, NOT `X-Forwarded-For` (was spoofable) — behind a proxy all clients share one bucket. |
 | `crud.py` | Thin async data-access over `services.shared.models_db`. `get_document`/`get_glossary_entry` do **not** filter by project — callers own the ownership check. Uses `metadata_` (see shared-kernel trap). |
 | `progress.py` | SSE: workers call `publish_progress(document_id, event)` → Valkey pub/sub `document:{id}:progress`; `GET /documents/{id}/progress` streams it. Auth via `?token=` query param (EventSource can't set headers). Blocking pubsub reads offloaded with `asyncio.to_thread`. |
-| `requirements.txt` | Fully pinned. `python-magic` needs system `libmagic`. |
+| `requirements.txt` | Fully pinned, runtime only (test and lint tools are in root `requirements-dev.txt`). `python-magic` needs system `libmagic`; on Windows `python-magic-bin` replaces it and bundles the DLL. |
 | `Dockerfile` | Two-stage, non-root user. **CMD runs `alembic upgrade head` before uvicorn** — replicas race to migrate. Build context = repo root. |
 
 ## Routers (`routers/`)
@@ -53,4 +53,4 @@ All DB/Valkey access is mocked — no test touches real Postgres/Valkey (CI prov
 | `test_routers.py` | Router CRUD paths, `_sanitize_filename` traversal, `.doc` conversion hint, translate-status gating, language validation (uses `"xx"` as the unsupported code — `fr` and `de` both previously got promoted out from under this test). |
 | `test_main.py` / `test_config.py` / `test_progress.py` / `test_dashboard.py` / `test_pipeline.py` | Health/ready, Settings validation, SSE generator, terminology-variance helpers, upload/translate enqueue paths. |
 
-Run: `SECRET_KEY=<32+ chars> python -m pytest services/api/tests -v` (use `python -m pytest`, not the bare `pytest` binary).
+Run: `python -m pytest services/api/tests -v` (use `python -m pytest`, not the bare `pytest` binary). `conftest.py` sets dummy `SECRET_KEY` and provider keys before importing the app, so no `.env` is needed.

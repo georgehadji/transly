@@ -1,0 +1,10 @@
+# Everything needed to run the backend checks locally and in CI:
+#   pip install -r requirements-dev.txt
+-r services/api/requirements.txt
+-r services/worker/requirements.txt
+
+pytest==8.2.2
+pytest-asyncio==0.23.7
+
+# Pinned because ruff's rules change between releases; see ruff.toml.
+ruff==0.16.1
