@@ -12,7 +12,7 @@ from services.shared.constants import SUPPORTED_LANGUAGES
 class ProjectStatus(str, Enum):
     DRAFT = "draft"
     ACTIVE = "active"
-    COMPLETED = "archived"
+    ARCHIVED = "archived"
 
 
 class DocumentStatus(str, Enum):

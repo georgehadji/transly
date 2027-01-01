@@ -27,9 +27,7 @@ The only package both `services/api` and `services/worker` may import freely. No
 - Every model in fallback chain / tier constants / `QA_JUDGE_MODEL` / `MODEL_ROUTES` must be in `MODEL_PRICING`; `DEFAULT_TIER` must equal the global constants.
 - No raw `os.getenv("*KEY*")` reads in `services/` — secrets come only from `services.shared.config.Settings`.
 - `packages/shared/src/types/languages.generated.ts` must equal the output of `python -m services.shared.generate_language_ts`. Re-run it after changing `LANGUAGE_LABELS` or `RTL_LANGUAGES`.
-- `SegmentStatus` (py) == TS `segmentStatusSchema`.
-
-**Not enforced (known drift):** TS `projectStatusSchema` has `"completed"` which Python lacks (`ProjectStatus.COMPLETED = "archived"` — name/value disagree); `DocumentStatus` parity unguarded.
+- `ProjectStatus`, `DocumentStatus` and `SegmentStatus` (py) == the TS schemas of the same name.
 
 ## Gotchas
 

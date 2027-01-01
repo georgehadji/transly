@@ -4,7 +4,6 @@ import { SUPPORTED_LANGUAGES } from "./languages.generated";
 export const projectStatusSchema = z.enum([
   "draft",
   "active",
-  "completed",
   "archived",
 ]);
 
