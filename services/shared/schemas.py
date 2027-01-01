@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -81,19 +80,6 @@ class DocumentUploadResponse(BaseModel):
     status: DocumentStatus
     project_id: UUID
     created_at: datetime
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class Segment(BaseModel):
-    id: UUID
-    chapter_id: UUID
-    source_text: str
-    target_text: str | None = None
-    status: SegmentStatus
-    model_used: str | None = None
-    qa_flags: dict[str, Any] | None = None
-    metadata: dict[str, Any] | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
