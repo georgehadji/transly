@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import require_project_key
 from services.api.crud import create_document, get_document, get_project, list_documents
+from services.api.task_queue import celery_client
 from services.shared.config import settings
 from services.shared.db import SyncSessionLocal, get_db
 from services.shared.models_db import Document
-from services.worker.celery_app import app as celery_app
 from services.worker.exporters.docx_exporter import DocxExporter
 
 logger = logging.getLogger(__name__)
@@ -165,7 +165,7 @@ async def upload_document(
     )
 
     # Enqueue parsing task
-    celery_app.send_task(
+    celery_client.send_task(
         "services.worker.tasks.parse_document.parse_document",
         args=[str(document.id)],
     )
@@ -210,7 +210,7 @@ async def translate_document_endpoint(
             detail=f"Document must be ready or failed, currently {document.status}",
         )
 
-    celery_app.send_task(
+    celery_client.send_task(
         "services.worker.tasks.translate_document.translate_document",
         args=[str(document.id)],
     )

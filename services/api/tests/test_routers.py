@@ -163,7 +163,7 @@ def test_translate_document_endpoint_triggers_task(client):
             "services.api.routers.documents.get_document",
             new=AsyncMock(return_value=document),
         ),
-        patch("services.worker.celery_app.app.send_task") as mock_send,
+        patch("services.api.task_queue.celery_client.send_task") as mock_send,
     ):
         response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
     assert response.status_code == 202
