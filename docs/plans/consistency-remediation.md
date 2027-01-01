@@ -636,7 +636,7 @@ correct semantics) or document that `className` cannot override variant colors
 and add variants instead. Given one component and one consumer, documenting is
 defensible; adding the dependency is better if the component library grows.
 
-### 3.3 — Resolve the desktop app's split identity
+### 3.3 — Resolve the desktop app's split identity — done
 
 `apps/desktop` contains two entry points that disagree, verified in the skill
 pass: Tauri serves `apps/web/dist` directly, while a separate Vite SPA

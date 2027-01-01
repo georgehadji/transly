@@ -1,11 +1,11 @@
 ---
 name: packages-shared
-description: Map of packages/shared — the TS types/validation package (@transly/shared) shared by web and desktop. Use when editing language lists, zod schemas, status enums, or API response types, or when a change must stay in lockstep with services/shared Python constants.
+description: Map of packages/shared — the TS types/validation package (@transly/shared) used by the web app. Use when editing language lists, zod schemas, status enums, or API response types, or when a change must stay in lockstep with services/shared Python constants.
 ---
 
 # packages/shared — TS types & validation (`@transly/shared`)
 
-Private workspace package consumed by `apps/web` and `apps/desktop` via `workspace:*`. Ships **raw TypeScript**: `main`/`types`/`exports` all point at `src/index.ts`, so every consumer must transpile it (`apps/web/next.config.mjs` sets `transpilePackages: ["@transly/ui", "@transly/shared"]` — a new consumer that skips this fails to build).
+Private workspace package consumed by `apps/web` via `workspace:*`. Ships **raw TypeScript**: `main`/`types`/`exports` all point at `src/index.ts`, so every consumer must transpile it (`apps/web/next.config.mjs` sets `transpilePackages: ["@transly/ui", "@transly/shared"]` — a new consumer that skips this fails to build).
 
 ## Files
 
@@ -29,7 +29,7 @@ Enforced by `services/worker/tests/test_single_source_of_truth.py`, which **rege
 
 ## Gotchas
 
-- `zod` is a **devDependency** but is imported at runtime by `project.ts`; it works only because consumers (apps/web) bring their own zod via pnpm hoisting. `apps/desktop` declares this package but has no zod — safe only while desktop imports nothing zod-bearing.
+- `zod` is a **devDependency** but is imported at runtime by `project.ts`; it works only because consumers (apps/web) bring their own zod via pnpm hoisting.
 - `"zh"` means Simplified Chinese; Traditional must become a separate code (`zh-Hant`), never a display toggle.
 - Languages `ja`–`ur` (the 16 from Hy-MT2 coverage) route through OpenRouter only — deliberately absent from `DEEPL_SUPPORTED` in `constants.py`.
 - `projectFieldsSchema` stays a bare `z.object` so `projectResponseSchema` can `.extend()` it (`.refine()` returns `ZodEffects`, which has no `.extend()`); the source≠target refinement is applied separately to create and response schemas, and is **client-side only** — Python doesn't enforce distinctness.
