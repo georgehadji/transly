@@ -81,6 +81,12 @@ What implementing the items showed to be different from `consistency-remediation
 - **0.6:** adding `POSTGRES_*` to `.env` stopped the API from starting, because
   `Settings` rejected unknown keys. Compose also never read the root `.env`, so
   `SECRET_KEY` and `CORS_ORIGINS` were blank too; `--env-file .env` is required.
+- **0.2:** no `resolve_client_ip` or `trusted_proxies` setting is needed. uvicorn already
+  does this through `FORWARDED_ALLOW_IPS`. nginx now replaces `X-Forwarded-For`,
+  because uvicorn takes the first, client-supplied entry when it trusts every peer.
+- **Found while verifying PR 3:** every upload failed with a 500 in the production
+  images, because kombu's Redis dependencies were not installed. CI missed it:
+  the tests mock `send_task`.
 
 ## Order of work
 
@@ -91,7 +97,7 @@ clean, `pnpm lint && pnpm build` green.
 |---|---|---|
 | 1 (done) | N1, N2, N3, split `requirements-dev.txt` (from 3.5) | CI is reported dead, so the local gate must be trustworthy first. |
 | 2 (done) | 0.5, 0.4, 0.3, 0.6 | Small, unit-testable correctness fixes. See "Changes to the diagnoses". |
-| 3 | 0.2, then 0.1 | Both need the prod compose stack to verify. 0.1 has no unit test; run the `curl -N` smoke check. |
+| 3 (done) | 0.2, 0.1, missing broker dependency | Both need the prod compose stack to verify. 0.1 has no unit test; run the `curl -N` smoke check. |
 | 4 | 1.3, 1.4, 1.5 | Guards and one deletion. No decisions needed. |
 | 5 | 1.1 | Generator + drift check. Must precede 3.1. |
 | 6 | 1.2 | Blocked on the data audit (decision D1). |

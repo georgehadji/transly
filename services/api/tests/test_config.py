@@ -38,3 +38,13 @@ def test_settings_load_the_shipped_env_template():
     template = ENV_FILE.with_name(".env.example")
     assert "POSTGRES_PASSWORD" in template.read_text(encoding="utf-8")
     Settings(_env_file=template, secret_key="x" * MIN_SECRET_KEY_LENGTH)
+
+
+def test_prod_proxy_replaces_the_header_the_api_trusts():
+    """Trusting every peer is only safe if nginx discards the client's header."""
+    infra = ENV_FILE.with_name("infra")
+    compose = (infra / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    nginx = (infra / "nginx.conf").read_text(encoding="utf-8")
+    assert "FORWARDED_ALLOW_IPS=*" in compose
+    assert nginx.count("X-Forwarded-For $") == 1
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in nginx

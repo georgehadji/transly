@@ -15,5 +15,8 @@ python-magic==0.4.27; sys_platform != "win32"
 # Same `magic` module, with the libmagic DLL that Windows lacks.
 python-magic-bin==0.4.14; sys_platform == "win32"
 celery==5.4.0
+# The broker transport. Not celery[redis]: it omits kombu's own dependencies, and
+# then no task can be queued.
+kombu[redis]==5.7.0
 valkey==6.1.1
 python-dotenv==1.0.1

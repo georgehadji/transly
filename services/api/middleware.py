@@ -67,12 +67,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         try:
             # Not request.headers.get("X-Forwarded-For", ...): that header is
-            # entirely attacker-controlled - this app has no trusted-proxy
-            # allowlist to validate or strip it. Keying on it let any caller
+            # entirely attacker-controlled. Behind a proxy, uvicorn resolves it
+            # into request.client for the peers in FORWARDED_ALLOW_IPS (see
+            # docker-compose.prod.yml). Keying on it here let any caller
             # bypass the limit outright by varying the header per request
             # (verified: 20/20 requests passed a limit of 5 with a rotating
-            # value). request.client.host is the actual TCP peer address and
-            # cannot be spoofed by the client.
+            # value). request.client.host is the TCP peer, or the address a
+            # trusted proxy reported; the client can set neither.
             client_ip = request.client.host or "unknown"
             key = f"ratelimit:{client_ip}"
 
