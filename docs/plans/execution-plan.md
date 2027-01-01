@@ -116,6 +116,9 @@ What implementing the items showed to be different from `consistency-remediation
   repository cannot fix, so it needs a severity policy from the owner first.
 - **3.5, digests:** pinned images no longer pick up security patches by themselves.
   Someone, or Dependabot, has to move the digests.
+- **3.3:** the CSP was not the only thing blocking a packaged app. It calls the API
+  from `https://tauri.localhost` (`tauri://localhost` outside Windows), which the
+  default `CORS_ORIGINS` rejects. This is documented in `.env.example`.
 
 ## Order of work
 
@@ -134,7 +137,7 @@ clean, `pnpm lint && pnpm build` green.
 | 8 (done) | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
 | 9 (done) | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
 | 10 (done) | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
-| 11 | 3.3 | After decision D3. |
+| 11 (done) | 3.3 | After decision D3. |
 
 ## Decisions needed from the owner
 
@@ -142,7 +145,7 @@ clean, `pnpm lint && pnpm build` green.
   Any `completed` row turns 1.2 into a data migration.
 - **D2 (2.2 export half):** make DOCX export an async task? It changes the
   download UX. Default: defer.
-- **D3 (3.3):** delete the unused Vite SPA in `apps/desktop`? Default: delete.
+- **D3 (3.3):** resolved: the unused Vite SPA in `apps/desktop` is deleted.
 - **D4 (3.6):** resolved: `AGENTS.md` deleted in favour of `CLAUDE.md`.
 - **D5 (CI):** enable Actions runners in repository settings. Nothing above can
   be validated in CI until then.

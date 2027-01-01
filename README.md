@@ -127,7 +127,7 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:3000>. For the desktop shell, build the web export first, then `cd apps/desktop && pnpm tauri dev`.
+Open <http://localhost:3000>. For the desktop shell, build the web export first, then `cd apps/desktop && pnpm tauri dev`. To package it, run `pnpm tauri build` there with `NEXT_PUBLIC_API_URL` set to your API, and add the desktop origin to `CORS_ORIGINS` (see `.env.example`).
 
 ---
 
@@ -249,7 +249,7 @@ apps/
   web/                 Next.js 14 App Router frontend
   desktop/             Tauri shell serving the exported web build
 packages/
-  shared/              Types and zod schemas shared by web and desktop
+  shared/              Types and zod schemas for the web app
   ui/                  Shared React components
 services/
   api/                 FastAPI: routers, auth, CRUD, middleware, migrations

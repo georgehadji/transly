@@ -18,7 +18,7 @@ description: Map of infra/ — Docker Compose (dev + prod) and nginx config — 
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/ci.yml` | Two independent parallel jobs. `python`: pgvector+valkey service containers → `pip install -r requirements-dev.txt` → `alembic upgrade head` → `ruff check services` → full pytest. `SECRET_KEY` must be ≥32 chars even for migrations (config validates at import). `node`: pnpm install → lint → test → build (builds the web export and the desktop **Vite** app — never the Tauri bundle or Rust). `pnpm/action-setup@v4` deliberately has no `version:` — `package.json#packageManager` is authoritative and setting both errors. |
+| `.github/workflows/ci.yml` | Two independent parallel jobs. `python`: pgvector+valkey service containers → `pip install -r requirements-dev.txt` → `alembic upgrade head` → `ruff check services` → full pytest. `SECRET_KEY` must be ≥32 chars even for migrations (config validates at import). `node`: pnpm install → lint → test → build (builds the web export — never the Tauri bundle or Rust). `pnpm/action-setup@v4` deliberately has no `version:` — `package.json#packageManager` is authoritative and setting both errors. |
 | `package.json` | Root scripts delegate to Turbo; `db:up`/`db:down` wrap the dev compose. `packageManager: pnpm@9.0.0` is what CI uses. `dev:api` starts only Postgres and Valkey in containers, then uvicorn on the host. `db:up` starts the whole stack despite its name. |
 | `pnpm-workspace.yaml` | `apps/*` + `packages/*` only — `services/` is deliberately outside the JS workspace. |
 | `turbo.json` | Turbo 2 (`tasks` key). `build` → `^build`, outputs `.next/**`, `dist/**`; `test` depends on `build`; `lint` never cached. |
@@ -31,5 +31,5 @@ description: Map of infra/ — Docker Compose (dev + prod) and nginx config — 
 - nginx `client_max_body_size` must be at least `MAX_UPLOAD_SIZE_MB` + 1 (MB).
 - nginx `limit_req_zone` rate ↔ `RATE_LIMIT_PER_MINUTE`.
 - Ruff version in `requirements-dev.txt` ↔ `ruff.toml` rule set.
-- `CORS_ORIGINS` ↔ wherever the web app is served ↔ Tauri CSP.
+- `CORS_ORIGINS` ↔ wherever the web app is served, plus the desktop app's own origin (see `apps-desktop`).
 - Base images in the Dockerfiles and the prod compose file are pinned by digest, so security patches arrive only when someone moves the digest. The Python digest appears twice in each Dockerfile. Dev compose and CI use floating tags. There is no image scan (trivy).
