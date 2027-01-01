@@ -49,7 +49,7 @@ def test_upload_document_enqueues_parse_task(client):
                 "services.api.routers.documents.magic.from_buffer",
                 return_value="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ),
-            patch("services.worker.celery_app.app.send_task") as mock_send,
+            patch("services.api.task_queue.celery_client.send_task") as mock_send,
         ):
             file_content = b"PK\x03\x04" + b"\x00" * 26  # minimal docx-like bytes
             response = client.post(
@@ -82,7 +82,7 @@ def test_translate_document_enqueues_translation_task(client):
             "services.api.routers.documents.get_document",
             new=AsyncMock(return_value=document),
         ),
-        patch("services.worker.celery_app.app.send_task") as mock_send,
+        patch("services.api.task_queue.celery_client.send_task") as mock_send,
     ):
         response = client.post(f"/projects/{project.id}/documents/{document.id}/translate")
 

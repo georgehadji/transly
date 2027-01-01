@@ -104,6 +104,10 @@ What implementing the items showed to be different from `consistency-remediation
   because a second browser may already hold some projects.
 - **2.3:** checked in a browser. There is no automated test until 3.4 adds a web
   test runner.
+- **2.2:** `DocxExporter` was not the only coupling left. `routers/segments.py` also
+  imports `TranslationMemory`, and adds approved segments inline. A test now pins
+  both imports so no third one appears. `pymupdf` is gone from the API image;
+  `python-docx` stays until export is a task (D2).
 
 ## Order of work
 
@@ -120,7 +124,7 @@ clean, `pnpm lint && pnpm build` green.
 | 6 | 1.2 | Blocked on the data audit (decision D1). |
 | 7 (done) | 2.1 | Alone, pure import move. |
 | 8 (done) | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
-| 9 | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
+| 9 (done) | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
 | 10 | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
 | 11 | 3.3 | After decision D3. |
 

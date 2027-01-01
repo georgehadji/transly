@@ -491,7 +491,7 @@ Do it as one commit, alone.
 **Check:** `python -c "import services.shared.constants"` in a clean env with no
 `.env` present must not raise. Full suite unchanged otherwise.
 
-### 2.2 — Narrow the API → worker dependency to a string
+### 2.2 — Narrow the API → worker dependency to a string — dispatch half done
 
 **Closes:** MEDIUM. The API image imports worker internals.
 **Files:** `services/api/routers/documents.py:19-20`

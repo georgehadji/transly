@@ -46,7 +46,7 @@ def upload(client, tmp_path):
                 "services.api.routers.documents.create_document",
                 new=AsyncMock(return_value=document),
             ),
-            patch("services.worker.celery_app.app.send_task"),
+            patch("services.api.task_queue.celery_client.send_task"),
         ):
             response = client.post(
                 f"/projects/{project.id}/documents", files={"file": (filename, content)}
