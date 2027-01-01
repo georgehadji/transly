@@ -258,6 +258,8 @@ QA_JUDGE_MODEL = "qwen/qwen3.7-plus"
 
 # --- Retrieval ---------------------------------------------------------------
 
+# Changing this needs a migration and a re-embed of every translation memory row,
+# even for a model of the same dimension: vectors from two models do not compare.
 EMBEDDING_MODEL = "openai/text-embedding-3-small"
 
 # Rerankers, tried in order. Every id was verified live against the /rerank

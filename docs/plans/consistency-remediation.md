@@ -367,7 +367,7 @@ Two steps, in order:
 **Check:** the parametrized test fails on `projectStatusSchema` before step 1 and
 passes after.
 
-### 1.3 — Close the model-id scanner's vendor hole
+### 1.3 — Close the model-id scanner's vendor hole — done
 
 **Closes:** The single-source-of-truth guard has a blind spot it did not have
 when it was written.
@@ -399,7 +399,7 @@ Now registering a model automatically extends the guard that protects it.
 **Check:** temporarily paste `"tencent/hy-mt2-1.8b"` into a non-registry module;
 the test must fail. It passes today.
 
-### 1.4 — Enforce the embedding dimension against the ORM column
+### 1.4 — Enforce the embedding dimension against the ORM column — done
 
 **Closes:** Silent, unrecoverable corruption risk.
 **Files:** `services/shared/models_db.py`, `services/shared/models.py`
@@ -426,7 +426,7 @@ constant edit.
 **Check:** a test reading `TranslationMemoryEntry.__table__.c.embedding.type.dim`
 against `EMBEDDING_DIMENSIONS`.
 
-### 1.5 — Remove the `metadata` / `metadata_` landmine from the shared schema
+### 1.5 — Remove the `metadata` / `metadata_` landmine from the shared schema — done
 
 **Closes:** Latent, high-blast-radius bug.
 **Files:** `services/shared/schemas.py:88-98`

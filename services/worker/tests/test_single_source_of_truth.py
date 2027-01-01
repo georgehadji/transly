@@ -15,10 +15,11 @@ import pytest
 SERVICES = Path(__file__).resolve().parents[2]
 SOURCE_OF_TRUTH = SERVICES / "shared" / "models.py"
 
-# Vendor-prefixed model ids, e.g. "openai/gpt-4o" or "cohere/rerank-4-fast".
+# Vendor-prefixed model ids, e.g. "openai/gpt-4o" or "cohere/rerank-4-fast". Any
+# vendor counts, because a list of them goes stale; only MIME types are exempt.
 MODEL_ID = re.compile(
-    r"""["'](?:openai|anthropic|google|qwen|deepseek|cohere|voyageai|nvidia|"""
-    r"""meta-llama|mistralai)/[a-zA-Z0-9._:-]+["']"""
+    r"""["'](?!(?:application|audio|font|image|multipart|text|video)/)"""
+    r"""[a-z0-9-]+/[a-zA-Z0-9._:-]+["']"""
 )
 PROVIDER_URL = re.compile(r"""["']https://(?:openrouter\.ai|[a-z-]*\.?deepl\.com)[^"']*["']""")
 # os.getenv("...KEY"), which should come from Settings instead.
@@ -46,6 +47,28 @@ def _offenders(pattern: re.Pattern) -> list[str]:
 
 def test_source_of_truth_module_exists():
     assert SOURCE_OF_TRUTH.is_file()
+
+
+def test_scanner_recognises_every_registered_model_id():
+    from services.shared import models
+
+    registered = {*models.MODEL_PRICING, *models.RERANK_MODELS, models.EMBEDDING_MODEL}
+    missed = [model for model in registered if not MODEL_ID.fullmatch(f'"{model}"')]
+    assert not missed
+    assert not MODEL_ID.search('"application/pdf"')
+
+
+def test_embedding_model_matches_the_stored_vectors():
+    """Changing either half needs a migration and a re-embed of every TM row.
+
+    Another 1536-dimension model would raise no error at all: it would mix two
+    vector spaces in one table and quietly ruin every search.
+    """
+    from services.shared.models import EMBEDDING_MODEL
+    from services.shared.models_db import TranslationMemoryEntry
+
+    dimensions = TranslationMemoryEntry.__table__.c.embedding.type.dim
+    assert (EMBEDDING_MODEL, dimensions) == ("openai/text-embedding-3-small", 1536)
 
 
 def test_no_model_ids_outside_the_source_of_truth():

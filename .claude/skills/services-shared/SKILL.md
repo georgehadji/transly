@@ -30,7 +30,7 @@ The only package both `services/api` and `services/worker` may import freely. No
 
 ## Gotchas
 
-- **`metadata_` trap:** `Document`/`Chapter`/`Segment` map the JSON column as `metadata_` (column name `"metadata"`). Assigning `metadata=` silently clobbers `Base.metadata`. `schemas.py::Segment` declares `metadata` with `from_attributes=True` — latent bug, but nothing imports that model today.
+- **`metadata_` trap:** `Document`/`Chapter`/`Segment` map the JSON column as `metadata_` (column name `"metadata"`). Assigning `metadata=` silently clobbers `Base.metadata`. A Pydantic schema read from these with `from_attributes=True` must use `metadata_` too.
 - `MODEL_PRICING` is deliberately a superset of what's routed: entries can be priced-but-unrouted pending blind judging (e.g. the `tencent/hy-mt2-*` pair, whose pricing was user-supplied, not fetched live); `qwen/qwen3.8-max` is kept only to record a negative result. Presence ≠ adoption.
 - Only 4 `MODEL_ROUTES` remain (`(ar,el)`, `(el,ar)`, `(el,mi)`, `(en,mi)`) — routes identical to `DEFAULT_TIER` are deleted, not kept. `(en,mi)` strong tier (gemini-3.7-flash) requires `reasoning.enabled=true`, handled by auto-retry in the OpenRouter client.
 - `TranslationMemoryEntry.embedding` is `Vector(1536)`, hard-coupled to `text-embedding-3-small`; changing the embedding model needs a migration and nothing enforces the dimension match.
