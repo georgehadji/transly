@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateSegment, SegmentResponse } from "@/lib/api";
 import { Button } from "@transly/ui";
-import { RTL_LANGUAGES } from "@transly/shared";
+import { RTL_LANGUAGES, type SupportedLanguage } from "@transly/shared";
 
 interface SegmentEditorProps {
   projectId: string;
   documentId: string;
   segment: SegmentResponse;
-  sourceLanguage?: string;
-  targetLanguage?: string;
+  sourceLanguage?: SupportedLanguage;
+  targetLanguage?: SupportedLanguage;
 }
 
 export function SegmentEditor({

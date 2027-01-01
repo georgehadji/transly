@@ -13,18 +13,19 @@ Private workspace package consumed by `apps/web` and `apps/desktop` via `workspa
 |---|---|
 | `package.json` | `@transly/shared` v0.1.0, private. `build`/`dev` = `tsc`, `lint` = `tsc --noEmit`. |
 | `tsconfig.json` | ES2022, `moduleResolution: Bundler`, strict. `lib` is ES2022 only — no DOM. `dist/` output is effectively unused (entrypoints resolve to `src/`). |
-| `src/index.ts` | Barrel: re-exports `types/project` and `types/document`. Everything public flows through here. |
-| `src/types/project.ts` | **The most lockstep-sensitive file in the repo.** `SUPPORTED_LANGUAGES` (26-code `as const` tuple), `SupportedLanguage`, `LANGUAGE_LABELS` (native-script), `RTL_LANGUAGES` (`ar, he, fa, ur`), zod enums (`projectStatusSchema`, `documentStatusSchema`, `segmentStatusSchema`), glossary + project create/response schemas and inferred types. |
+| `src/index.ts` | Barrel: re-exports `types/languages.generated`, `types/project` and `types/document`. Everything public flows through here. |
+| `src/types/languages.generated.ts` | **Do not edit.** `SUPPORTED_LANGUAGES` (26-code `as const` tuple), `SupportedLanguage`, `LANGUAGE_LABELS`, `RTL_LANGUAGES`. Edit `services/shared/constants.py`, then run `python -m services.shared.generate_language_ts` from the repo root. |
+| `src/types/project.ts` | Lockstep-sensitive. zod enums (`projectStatusSchema`, `documentStatusSchema`, `segmentStatusSchema`), glossary + project create/response schemas and inferred types. |
 | `src/types/document.ts` | Plain TS interfaces (deliberately no zod — server already validates via Pydantic): `DocumentResponse`, `QaFlag(s)`, `SegmentResponse`, `ProgressEvent`, `DashboardResponse`. |
 
 ## Lockstep rules (Python ↔ TS)
 
 Enforced by `services/worker/tests/test_single_source_of_truth.py`, which **regex-scrapes the raw TS source** — formatting is load-bearing, not just values:
 
-- `SUPPORTED_LANGUAGES` must match `services/shared/constants.py`. Scraped with `r"SUPPORTED_LANGUAGES = \[(.*?)\] as const"` — renaming the variable, moving `as const`, or switching to a spread breaks the test's parse.
+- `languages.generated.ts` must equal the generator's output exactly.
 - `segmentStatusSchema` must match `services/shared/schemas.py::SegmentStatus`. Scraped with `r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)"` — keep the literal `z.enum([...])` call shape.
 
-**Unguarded mirrors** (keep in sync by hand): `RTL_LANGUAGES`, `LANGUAGE_LABELS`, `documentStatusSchema`, everything in `document.ts`. Known divergence: TS `projectStatusSchema` has 4 values incl. `"completed"`, but Python `ProjectStatus` has 3 with `COMPLETED = "archived"` — the backend never emits `"completed"`.
+**Unguarded mirrors** (keep in sync by hand): `documentStatusSchema`, everything in `document.ts`. Known divergence: TS `projectStatusSchema` has 4 values incl. `"completed"`, but Python `ProjectStatus` has 3 with `COMPLETED = "archived"` — the backend never emits `"completed"`.
 
 ## Gotchas
 

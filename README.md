@@ -203,11 +203,11 @@ The production compose file exposes no database, cache, API, or worker ports —
 
 ## Adding a language
 
-Language support is pair-agnostic: adding a code enables every pair involving it. The files must move in lockstep, and a test fails if the Python and TypeScript lists disagree.
+Language support is pair-agnostic: adding a code enables every pair involving it. The TypeScript list is generated from the Python one, and a test fails if it is out of date.
 
-1. Add the ISO-639-1 code to `SUPPORTED_LANGUAGES`, `LANGUAGE_NAMES`, and `LANGUAGE_LABELS` in `services/shared/constants.py`, and to `SUPPORTED_LANGUAGES` and `LANGUAGE_LABELS` in `packages/shared/src/types/project.ts`.
-2. If DeepL supports it, add the code to `DEEPL_SUPPORTED` and map it in both direction tables in `services/worker/router/clients/deepl.py`. DeepL accepts regional variants only as targets, so the source and target maps differ.
-3. If the language is right-to-left, add it to `RTL_LANGUAGES` in both constants files.
+1. Add the ISO-639-1 code to `LANGUAGE_LABELS` in `services/shared/constants.py`, and to `RTL_LANGUAGES` there if it is right-to-left.
+2. Run `python -m services.shared.generate_language_ts` from the repo root and commit the result.
+3. If DeepL supports it, add the code to `DEEPL_SUPPORTED` and map it in both direction tables in `services/worker/router/clients/deepl.py`. DeepL accepts regional variants only as targets, so the source and target maps differ.
 4. Add a script-detection rule to `services/shared/scripts.py` unless the language is Latin-script, which the generic branch already accepts.
 5. Add normalisation aliases to `SegmentClassifier.normalize_language_code`. Do not fold a regional variant onto a base code when the provider treats them as distinct targets — `fr-CA` and `es-419` are deliberately absent for this reason.
 6. Add tests and run the backend suite.

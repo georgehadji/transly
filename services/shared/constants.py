@@ -16,36 +16,46 @@ MAX_TRANSLATION_WORKERS = 12
 # - the few-shot example carries the difficulty. Start at 0.10, tune per pair.
 TM_ROUTE_DOWN_THRESHOLD = 0.10
 
-SUPPORTED_LANGUAGES: set[str] = {
-    "el",
-    "en",
-    "sv",
-    "ar",
-    "ko",
-    "zh",
-    "ro",
-    "fr",
-    "mi",
-    "es",
+# ISO-639-1 code -> label in the UI, in display order. This table defines which
+# languages exist. After editing it or RTL_LANGUAGES, regenerate the TypeScript
+# copy: python -m services.shared.generate_language_ts
+#
+# "zh" means Simplified Chinese throughout Transly. DeepL distinguishes
+# ZH-HANS from ZH-HANT and the two are not interchangeable in output, so if
+# Traditional is ever needed it must be a separate code ("zh-Hant"), never a
+# per-project toggle on this one.
+LANGUAGE_LABELS: dict[str, str] = {
+    "el": "Greek (Ελληνικά)",
+    "en": "English",
+    "sv": "Swedish (Svenska)",
+    "ar": "Arabic (العربية)",
+    "ko": "Korean (한국어)",
+    "zh": "Simplified Chinese (简体中文)",
+    "ro": "Romanian (Română)",
+    "fr": "French (Français)",
+    "mi": "Māori (Te Reo Māori)",
+    "es": "Spanish (Español)",
     # Added from the Hy-MT2 (Tencent) 33-language coverage list, routed
     # through OpenRouter rather than DeepL - see DEEPL_SUPPORTED below.
-    "ja",
-    "de",
-    "it",
-    "pt",
-    "ru",
-    "tr",
-    "th",
-    "vi",
-    "hi",
-    "pl",
-    "cs",
-    "nl",
-    "uk",
-    "he",
-    "fa",
-    "ur",
+    "ja": "Japanese (日本語)",
+    "de": "German (Deutsch)",
+    "it": "Italian (Italiano)",
+    "pt": "Portuguese (Português)",
+    "ru": "Russian (Русский)",
+    "tr": "Turkish (Türkçe)",
+    "th": "Thai (ไทย)",
+    "vi": "Vietnamese (Tiếng Việt)",
+    "hi": "Hindi (हिन्दी)",
+    "pl": "Polish (Polski)",
+    "cs": "Czech (Čeština)",
+    "nl": "Dutch (Nederlands)",
+    "uk": "Ukrainian (Українська)",
+    "he": "Hebrew (עברית)",
+    "fa": "Persian (فارسی)",
+    "ur": "Urdu (اردو)",
 }
+
+SUPPORTED_LANGUAGES: set[str] = set(LANGUAGE_LABELS)
 
 # Languages DeepL can translate between in Transly. Verified against DeepL's
 # /languages endpoint rather than assumed: it accepts ZH, KO, RO and FR as
@@ -64,66 +74,3 @@ DEEPL_SUPPORTED: set[str] = {"el", "en", "sv", "ar", "ko", "zh", "ro", "fr", "mi
 
 # Languages written right-to-left in the editor UI.
 RTL_LANGUAGES: set[str] = {"ar", "he", "fa", "ur"}
-
-# "zh" means Simplified Chinese throughout Transly. DeepL distinguishes
-# ZH-HANS from ZH-HANT and the two are not interchangeable in output, so if
-# Traditional is ever needed it must be a separate code ("zh-Hant"), never a
-# per-project toggle on this one.
-LANGUAGE_NAMES: dict[str, str] = {
-    "el": "Greek",
-    "en": "English",
-    "sv": "Swedish",
-    "ar": "Arabic",
-    "ko": "Korean",
-    "zh": "Chinese (Simplified)",
-    "ro": "Romanian",
-    "fr": "French",
-    "mi": "Māori",
-    "es": "Spanish",
-    "ja": "Japanese",
-    "de": "German",
-    "it": "Italian",
-    "pt": "Portuguese",
-    "ru": "Russian",
-    "tr": "Turkish",
-    "th": "Thai",
-    "vi": "Vietnamese",
-    "hi": "Hindi",
-    "pl": "Polish",
-    "cs": "Czech",
-    "nl": "Dutch",
-    "uk": "Ukrainian",
-    "he": "Hebrew",
-    "fa": "Persian",
-    "ur": "Urdu",
-}
-
-# ISO-639-1 code → human-readable locale label for prompts / UI.
-LANGUAGE_LABELS: dict[str, str] = {
-    "el": "Greek (Ελληνικά)",
-    "en": "English",
-    "sv": "Swedish (Svenska)",
-    "ar": "Arabic (العربية)",
-    "ko": "Korean (한국어)",
-    "zh": "Simplified Chinese (简体中文)",
-    "ro": "Romanian (Română)",
-    "fr": "French (Français)",
-    "mi": "Māori (Te Reo Māori)",
-    "es": "Spanish (Español)",
-    "ja": "Japanese (日本語)",
-    "de": "German (Deutsch)",
-    "it": "Italian (Italiano)",
-    "pt": "Portuguese (Português)",
-    "ru": "Russian (Русский)",
-    "tr": "Turkish (Türkçe)",
-    "th": "Thai (ไทย)",
-    "vi": "Vietnamese (Tiếng Việt)",
-    "hi": "Hindi (हिन्दी)",
-    "pl": "Polish (Polski)",
-    "cs": "Czech (Čeština)",
-    "nl": "Dutch (Nederlands)",
-    "uk": "Ukrainian (Українська)",
-    "he": "Hebrew (עברית)",
-    "fa": "Persian (فارسی)",
-    "ur": "Urdu (اردو)",
-}
