@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from services.api.config import settings
+from services.shared.config import settings
 from services.shared.models import (
     FALLBACK_MODEL_PRICING,
     MODEL_PRICING,

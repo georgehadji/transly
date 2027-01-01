@@ -5,7 +5,7 @@ Nothing outside this module should name a model or an API URL. Model ids churn
 started rejecting it outright - and when the same id is written in five files,
 a deprecation is five separate silent breakages.
 
-Secrets do not belong here. API keys live in services.api.config.Settings,
+Secrets do not belong here. API keys live in services.shared.config.Settings,
 which reads them from the environment.
 """
 

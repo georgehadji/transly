@@ -8,8 +8,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from uuid import UUID
 
-from services.api.config import settings
 from services.api.progress import publish_progress
+from services.shared.config import settings
 from services.shared.constants import MAX_TRANSLATION_WORKERS
 from services.shared.db import SyncSessionLocal
 from services.shared.models import tier_for

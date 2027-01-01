@@ -458,7 +458,7 @@ asserting the JSON payload round-trips. If deleted, the suite is unchanged.
 
 ## Phase 2 — Boundaries & cohesion
 
-### 2.1 — Remove the last inverted dependency in the shared kernel
+### 2.1 — Remove the last inverted dependency in the shared kernel — done
 
 **Closes:** The kernel's own docstring describes an invariant it violates.
 **Files:** `services/shared/db.py:15`, `services/api/config.py`

@@ -80,13 +80,22 @@ def test_no_model_ids_outside_the_source_of_truth():
     )
 
 
+def test_shared_kernel_imports_neither_the_api_nor_the_worker():
+    offenders = [
+        o
+        for o in _offenders(re.compile(r"(?:from|import) services\.(?:api|worker)\b"))
+        if o.startswith("shared")
+    ]
+    assert not offenders, offenders
+
+
 def test_no_raw_credential_reads():
-    # Keys come from services.api.config.Settings, which validates them at
+    # Keys come from services.shared.config.Settings, which validates them at
     # startup. Reading os.environ directly bypasses that and spreads the
     # variable name across the codebase.
     offenders = _offenders(RAW_KEY_READ)
     assert not offenders, (
-        "Read credentials from services.api.config.settings, not the environment:\n  "
+        "Read credentials from services.shared.config.settings, not the environment:\n  "
         + "\n  ".join(offenders)
     )
 

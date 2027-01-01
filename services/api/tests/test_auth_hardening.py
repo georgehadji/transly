@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from services.api.auth import derive_project_key
-from services.api.config import (
+from services.shared.config import (
     MIN_SECRET_KEY_LENGTH,
     PLACEHOLDER_SECRET_KEYS,
     Settings,

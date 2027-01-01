@@ -37,8 +37,8 @@ def upload(client, tmp_path):
 
     def _upload(filename: str, content: bytes):
         with (
-            patch("services.api.config.settings.storage_path", str(tmp_path)),
-            patch("services.api.config.settings.max_upload_size_mb", 1),
+            patch("services.shared.config.settings.storage_path", str(tmp_path)),
+            patch("services.shared.config.settings.max_upload_size_mb", 1),
             patch(
                 "services.api.routers.documents.get_project", new=AsyncMock(return_value=project)
             ),
