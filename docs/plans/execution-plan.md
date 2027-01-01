@@ -67,6 +67,21 @@ schemas. Do not rename the fields; they are API contract.
 - `CLAUDE.md` names one reranker, `README.md` a five-model chain. Reconcile both
   to `services/shared/models.py`.
 
+## Changes to the diagnoses
+
+What implementing the items showed to be different from `consistency-remediation.md`:
+
+- **0.3, size:** a cap inside the upload handler is too late. Starlette spools the
+  whole body to disk before auth or handler code runs. The cap is an ASGI
+  middleware, `BodySizeLimitMiddleware`.
+- **0.3, type:** dropping `application/octet-stream` outright rejects ordinary
+  `.docx` files on Windows, and PDFs with bytes before the header everywhere. That
+  answer is now confirmed by file signature.
+- **0.4:** with the new order, request logging does record rate-limited requests.
+- **0.6:** adding `POSTGRES_*` to `.env` stopped the API from starting, because
+  `Settings` rejected unknown keys. Compose also never read the root `.env`, so
+  `SECRET_KEY` and `CORS_ORIGINS` were blank too; `--env-file .env` is required.
+
 ## Order of work
 
 One PR per row. Gate for every PR: backend suite green, `ruff check services`
@@ -75,7 +90,7 @@ clean, `pnpm lint && pnpm build` green.
 | PR | Items | Why here |
 |---|---|---|
 | 1 (done) | N1, N2, N3, split `requirements-dev.txt` (from 3.5) | CI is reported dead, so the local gate must be trustworthy first. |
-| 2 | 0.5, 0.4, 0.3, 0.6 | Small, unit-testable correctness fixes. |
+| 2 (done) | 0.5, 0.4, 0.3, 0.6 | Small, unit-testable correctness fixes. See "Changes to the diagnoses". |
 | 3 | 0.2, then 0.1 | Both need the prod compose stack to verify. 0.1 has no unit test; run the `curl -N` smoke check. |
 | 4 | 1.3, 1.4, 1.5 | Guards and one deletion. No decisions needed. |
 | 5 | 1.1 | Generator + drift check. Must precede 3.1. |

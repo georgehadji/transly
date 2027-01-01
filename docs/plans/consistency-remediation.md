@@ -151,7 +151,7 @@ header still must not bypass (the current regression test, unchanged); with the
 peer listed as trusted, two distinct forwarded clients must get independent
 buckets.
 
-### 0.3 — Uploads are written to disk before they are validated
+### 0.3 — Uploads are written to disk before they are validated — done
 
 **Closes:** HIGH. Unauthenticated-adjacent disk exhaustion.
 **Files:** `services/api/routers/documents.py:116-135`
@@ -196,7 +196,7 @@ the point of sniffing.
 `settings.max_upload_size_mb = 1`; assert 413 **and** that no file remains under
 `storage_path`. Today the assertion on leftover bytes is the one that fails.
 
-### 0.4 — Rate-limit rejections carry no CORS or security headers
+### 0.4 — Rate-limit rejections carry no CORS or security headers — done
 
 **Closes:** MEDIUM. Browser clients cannot read their own 429.
 **Files:** `services/api/main.py:51-62`
@@ -229,7 +229,7 @@ other operational knob is a setting. Promote it to `Settings` for parity with
 **Check:** a test asserting a 429 response carries `X-Content-Type-Options` and,
 for a request with an `Origin` header, `Access-Control-Allow-Origin`. Fails today.
 
-### 0.5 — `/ready` leaks internal exception text
+### 0.5 — `/ready` leaks internal exception text — done
 
 **Closes:** MEDIUM. Unauthenticated information disclosure.
 **Files:** `services/api/main.py:83-96`
@@ -250,7 +250,7 @@ except Exception:
 **Check:** `test_main.py` already asserts `"Database unavailable"` is in the
 detail; tighten it to assert equality, so a future `{exc}` reintroduction fails.
 
-### 0.6 — Production compose cannot start from `.env.example`
+### 0.6 — Production compose cannot start from `.env.example` — done
 
 **Closes:** MEDIUM. Documented setup path produces a silently broken deployment.
 **Files:** `.env.example`, `docs/plans/getting-started.md`

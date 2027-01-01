@@ -1,9 +1,12 @@
 """Document upload and management routes."""
 
 import asyncio
+import logging
 import os
 import re
 import shutil
+import zipfile
+from typing import BinaryIO
 from uuid import UUID, uuid4
 
 import magic
@@ -18,6 +21,8 @@ from services.shared.db import SyncSessionLocal, get_db
 from services.shared.models_db import Document
 from services.worker.celery_app import app as celery_app
 from services.worker.exporters.docx_exporter import DocxExporter
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/projects/{project_id}/documents",
@@ -45,9 +50,7 @@ ALLOWED_EXTENSIONS = {".docx", ".pdf"}
 ALLOWED_MIME_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/pdf",
-    "application/octet-stream",  # some systems report PDFs as octet-stream
 }
-MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100 MB
 
 # Formats users commonly try that need converting first. A generic "unsupported
 # file type" leaves them guessing, so name the conversion instead.
@@ -59,6 +62,22 @@ CONVERTIBLE_EXTENSIONS = {
     ".rtf": "Rich Text (.rtf) files are not supported. Save the file as .docx "
     "or export it to PDF, then upload again.",
 }
+
+
+def _has_expected_signature(file: BinaryIO, ext: str) -> bool:
+    """Identify a file that libmagic reports only as application/octet-stream.
+
+    That is its answer for anything unknown, but also for ordinary .docx files
+    on older builds (the Windows one) and for a PDF with bytes before its header.
+    """
+    file.seek(0)
+    if ext == ".pdf":
+        return b"%PDF-" in file.read(1024)
+    try:
+        with zipfile.ZipFile(file) as archive:
+            return any(name.startswith("word/") for name in archive.namelist())
+    except zipfile.BadZipFile:
+        return False
 
 
 def _document_to_dict(document: Document) -> dict:
@@ -108,6 +127,20 @@ async def upload_document(
             detail = f"{detail}. {hint}"
         raise HTTPException(status_code=400, detail=detail)
 
+    file_size = file.size or 0
+    if file_size > settings.max_upload_size_mb * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large")
+
+    detected_mime = magic.from_buffer(await file.read(2048), mime=True)
+    if detected_mime not in ALLOWED_MIME_TYPES and not (
+        detected_mime == "application/octet-stream" and _has_expected_signature(file.file, ext)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file content type: {detected_mime}",
+        )
+    await file.seek(0)
+
     storage_dir = os.path.join(settings.storage_path, str(project_id))
     os.makedirs(storage_dir, exist_ok=True)
     file_path = os.path.join(storage_dir, f"{uuid4().hex}_{safe_filename}")
@@ -115,23 +148,13 @@ async def upload_document(
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
+    except Exception:
+        logger.exception("Failed to save upload to %s", file_path)
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise HTTPException(status_code=500, detail="Failed to save file")
     finally:
         await file.close()
-
-    file_size = os.path.getsize(file_path)
-    if file_size > MAX_UPLOAD_SIZE:
-        os.remove(file_path)
-        raise HTTPException(status_code=413, detail="File too large")
-
-    detected_mime = magic.from_file(file_path, mime=True)
-    if detected_mime not in ALLOWED_MIME_TYPES:
-        os.remove(file_path)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file content type: {detected_mime}",
-        )
 
     document = await create_document(
         db,

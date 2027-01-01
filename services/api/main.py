@@ -11,6 +11,7 @@ from sqlalchemy import text
 from services.api import progress
 from services.api.config import settings
 from services.api.middleware import (
+    BodySizeLimitMiddleware,
     RateLimitMiddleware,
     RequestLoggingMiddleware,
     SecurityHeadersMiddleware,
@@ -35,6 +36,8 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
+logger = logging.getLogger(__name__)
+
 logging.basicConfig(
     level=settings.log_level.upper(),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
@@ -47,7 +50,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
+# The last middleware added is the outermost. CORS and the security headers must
+# wrap the rate limiter, or browsers cannot read its 429 responses.
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    # 1 MB of headroom for the multipart envelope; the upload route checks the
+    # file itself against the exact limit.
+    max_bytes=(settings.max_upload_size_mb + 1) * 1024 * 1024,
+)
+app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_per_minute)
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -55,11 +68,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Security & observability
-app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(RequestLoggingMiddleware)
-app.add_middleware(RateLimitMiddleware, requests_per_minute=120)
 
 # Routers
 app.include_router(projects.router)
@@ -80,19 +88,23 @@ async def ready() -> dict[str, str]:
     try:
         async with AsyncSessionLocal() as session:
             await session.execute(text("SELECT 1"))
-    except Exception as exc:
+    except Exception:
+        # Log the cause, never return it: this route is public and driver errors
+        # carry the host, database and user.
+        logger.exception("Readiness check failed: database")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database unavailable: {exc}",
+            detail="Database unavailable",
         )
 
     try:
         client = get_valkey_client()
         client.ping()
-    except Exception as exc:
+    except Exception:
+        logger.exception("Readiness check failed: Valkey")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Valkey unavailable: {exc}",
+            detail="Valkey unavailable",
         )
 
     return {"status": "ready"}

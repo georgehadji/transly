@@ -3,6 +3,7 @@
 import pytest
 
 from services.api.config import (
+    ENV_FILE,
     MIN_SECRET_KEY_LENGTH,
     PLACEHOLDER_SECRET_KEYS,
     Settings,
@@ -30,3 +31,10 @@ def test_settings_accept_a_strong_secret_key():
     strong = "x" * (MIN_SECRET_KEY_LENGTH + 1)
     settings = Settings(_env_file=None, secret_key=strong)
     assert settings.secret_key == strong
+
+
+def test_settings_load_the_shipped_env_template():
+    """The template also carries keys that only docker compose reads."""
+    template = ENV_FILE.with_name(".env.example")
+    assert "POSTGRES_PASSWORD" in template.read_text(encoding="utf-8")
+    Settings(_env_file=template, secret_key="x" * MIN_SECRET_KEY_LENGTH)
