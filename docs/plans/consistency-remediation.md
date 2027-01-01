@@ -58,7 +58,7 @@ tidiness. Only the rows marked **Change** carry work items.
 These are defects that misbehave in production specifically. All six are small,
 local diffs.
 
-### 0.1 — SSE progress dies behind nginx
+### 0.1 — SSE progress dies behind nginx — done
 
 **Closes:** HIGH. Real-time progress is broken in every production deployment.
 **Files:** `infra/nginx.conf`
@@ -99,7 +99,7 @@ this route.
 must emit the `connected` event immediately rather than hanging. An automated
 version belongs in a smoke test, not the unit suite.
 
-### 0.2 — Rate limiting collapses to a single global bucket in production
+### 0.2 — Rate limiting collapses to a single global bucket in production — done
 
 **Closes:** HIGH. A 120 req/min per-IP limit becomes 120 req/min for the entire
 deployment.

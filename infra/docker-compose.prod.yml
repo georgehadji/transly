@@ -36,6 +36,10 @@ services:
       - CELERY_RESULT_BACKEND=redis://valkey:6379/2
       - STORAGE_TYPE=local
       - STORAGE_PATH=/app/storage
+      # Read by uvicorn: take the client address from X-Forwarded-For, or every
+      # user shares nginx's rate limit. "*" is safe only while nginx is the sole
+      # way in and replaces that header.
+      - FORWARDED_ALLOW_IPS=*
       - CORS_ORIGINS=${CORS_ORIGINS}
       - SECRET_KEY=${SECRET_KEY}
     env_file:
