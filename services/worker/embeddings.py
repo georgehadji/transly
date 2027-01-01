@@ -2,7 +2,7 @@
 
 import httpx
 
-from services.api.config import settings
+from services.shared.config import settings
 from services.shared.models import EMBEDDING_MODEL, OPENROUTER_EMBEDDINGS_URL
 
 # Kept as an alias so existing callers keep working; the value is defined in

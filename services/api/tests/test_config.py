@@ -2,7 +2,7 @@
 
 import pytest
 
-from services.api.config import (
+from services.shared.config import (
     ENV_FILE,
     MIN_SECRET_KEY_LENGTH,
     PLACEHOLDER_SECRET_KEYS,

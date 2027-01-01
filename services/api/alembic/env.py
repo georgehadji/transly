@@ -3,7 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from services.api.config import settings
+from services.shared.config import settings
 from services.shared.db import Base
 from services.shared.models_db import (  # noqa: F401
     Chapter,

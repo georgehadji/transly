@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from services.api.config import settings
+from services.shared.config import settings
 
 security = HTTPBearer(auto_error=False)
 

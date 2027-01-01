@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from services.api.config import settings
 from services.api.main import app
 from services.api.middleware import RateLimitMiddleware
+from services.shared.config import settings
 
 
 @pytest.fixture

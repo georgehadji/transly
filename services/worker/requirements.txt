@@ -9,8 +9,8 @@ python-docx==1.1.2
 pymupdf==1.24.7
 python-dotenv==1.0.1
 
-# Worker tasks import services.api.{config,database,models,progress}; these are
-# the dependencies those modules need. Keep versions in sync with
+# Worker tasks import services.shared and services.api.progress; these are the
+# dependencies those modules need. Keep versions in sync with
 # services/api/requirements.txt.
 fastapi==0.111.0
 pydantic-settings==2.3.4

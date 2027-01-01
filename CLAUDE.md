@@ -96,4 +96,4 @@ Order matters: CORS → `SecurityHeadersMiddleware` → `RequestLoggingMiddlewar
 
 ### Config
 
-`services/api/config.py::Settings` (pydantic-settings, reads `.env`) is the single source of DB/Valkey/Celery URLs, `secret_key`, and provider API keys. Don't hardcode these elsewhere.
+`services/shared/config.py::Settings` (pydantic-settings, reads `.env`) is the single source of DB/Valkey/Celery URLs, `secret_key`, and provider API keys. Don't hardcode these elsewhere.

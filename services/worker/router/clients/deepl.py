@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from services.api.config import settings
+from services.shared.config import settings
 from services.shared.models import DEEPL_API_URL_FREE, DEEPL_API_URL_PRO
 
 # Aliased for existing callers; the values live in services.shared.models.

@@ -133,7 +133,7 @@ Open <http://localhost:3000>. For the desktop shell, build the web export first,
 
 ## Configuration
 
-All settings load through `services/api/config.py` (pydantic-settings, reads `.env`). Do not read these from the environment elsewhere — a test enforces it.
+All settings load through `services/shared/config.py` (pydantic-settings, reads `.env`). Do not read these from the environment elsewhere — a test enforces it.
 
 | Variable | Purpose |
 |---|---|

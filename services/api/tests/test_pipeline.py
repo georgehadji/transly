@@ -36,7 +36,7 @@ def test_upload_document_enqueues_parse_task(client):
 
     with tempfile.TemporaryDirectory() as tmpdir:
         with (
-            patch("services.api.config.settings.storage_path", tmpdir),
+            patch("services.shared.config.settings.storage_path", tmpdir),
             patch(
                 "services.api.routers.documents.get_project",
                 new=AsyncMock(return_value=project),

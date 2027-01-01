@@ -5,7 +5,7 @@ description: Map of services/shared — the Python shared kernel (LLM model regi
 
 # services/shared — Python shared kernel
 
-The only package both `services/api` and `services/worker` may import freely. No barrel — consumers import submodules directly. **Caveat:** `db.py` imports `services.api.config`, so importing anything here transitively constructs API `Settings` (env vars must be valid even in worker-only/test contexts).
+The only package both `services/api` and `services/worker` may import freely. No barrel — consumers import submodules directly. It imports nothing from either (test-enforced). Importing `db.py` or `models_db.py` constructs `Settings`, so `SECRET_KEY` must be valid even in worker-only/test contexts; the other modules do not need it.
 
 ## Files
 
@@ -15,6 +15,7 @@ The only package both `services/api` and `services/worker` may import freely. No
 | `models_db.py` | **SQLAlchemy ORM models** (unrelated to models.py despite the name): `User`, `Project`, `Document`, `Chapter`, `Segment`, `GlossaryEntry`, `TranslationMemoryEntry`, `SegmentFeedback`. |
 | `db.py` | Async engine/session (API, pool 10+20) and sync engine/session (workers/Alembic, pool 5+10), `Base`, `get_db()`. |
 | `constants.py` | `MAX_TRANSLATION_WORKERS = 12`, `TM_ROUTE_DOWN_THRESHOLD = 0.10`, `LANGUAGE_LABELS` (defines the 26 languages and their order in the UI), `SUPPORTED_LANGUAGES` (derived from it), `DEEPL_SUPPORTED` (10), `RTL_LANGUAGES` (read only by the generator). |
+| `config.py` | `Settings` (pydantic-settings, reads repo-root `.env` via absolute path) — single source of DB/Valkey/Celery URLs, secrets, provider keys, `escalation_enabled`, `reasoning_enabled`, `admin_api_key`. **Rejects placeholder/short (<32 char) `SECRET_KEY` at import time** — app, worker, and Alembic all fail fast without a real key. Unknown `.env` keys are ignored, because `.env` also holds `POSTGRES_*` for the prod compose file; a misspelt setting therefore falls back to its default silently. Tests must pass `_env_file=None`. |
 | `generate_language_ts.py` | Writes the TypeScript copy of the language constants. |
 | `schemas.py` | Shared Pydantic v2: `ProjectStatus`, `DocumentStatus`, `SegmentStatus` enums; `ProjectCreate/Response` (language validators live here → the API's 422s), glossary schemas. |
 | `scripts.py` | Unicode script detection shared by routing (classifier) and QA (ConsistencyAgent): `script_matches_language`, `has_letters`, `script_letter_counts`, `dominant_script_language`. Ranges for Arabic, Greek (incl. polytonic), Hangul, Han, Kana, Cyrillic, Devanagari, Thai, Hebrew. |
@@ -24,7 +25,7 @@ The only package both `services/api` and `services/worker` may import freely. No
 - No vendor-prefixed model id or provider URL literal anywhere in `services/` outside `models.py` (regex scan; comment lines skipped). Any quoted `word/word` string counts, whatever the vendor; only MIME types are exempt.
 - `EMBEDDING_MODEL` and the `Vector(1536)` column are pinned as a pair. Changing the model needs a migration and a re-embed of every TM row, even at the same dimension.
 - Every model in fallback chain / tier constants / `QA_JUDGE_MODEL` / `MODEL_ROUTES` must be in `MODEL_PRICING`; `DEFAULT_TIER` must equal the global constants.
-- No raw `os.getenv("*KEY*")` reads in `services/` — secrets come only from `services.api.config.Settings`.
+- No raw `os.getenv("*KEY*")` reads in `services/` — secrets come only from `services.shared.config.Settings`.
 - `packages/shared/src/types/languages.generated.ts` must equal the output of `python -m services.shared.generate_language_ts`. Re-run it after changing `LANGUAGE_LABELS` or `RTL_LANGUAGES`.
 - `SegmentStatus` (py) == TS `segmentStatusSchema`.
 

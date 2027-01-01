@@ -24,7 +24,7 @@ baseline, five findings that plan missed (`N1`–`N5`), and a commit order.
 
 From `transly-optimization-plan.md` §2 and the two "Deliberately not doing" lists.
 
-1. `services/shared` depends on nothing outside itself. (2.1 removes the one violation.)
+1. `services/shared` depends on nothing outside itself. (Enforced by a test since 2.1.)
 2. Model ids and pricing live only in `services/shared/models.py`.
 3. Settings and secrets are read only through `Settings`.
 4. API and worker never import each other's internals. (2.2 narrows the residue.)
@@ -94,6 +94,9 @@ What implementing the items showed to be different from `consistency-remediation
   it is built from proves nothing, so a test pins the model and dimension as a pair.
 - **1.1:** Python keeps `RTL_LANGUAGES`, because the generator needs it. The drift
   check is a test, not a CI step, so it also runs locally.
+- **2.1:** no re-export is left in `services/api`; every importer uses the new path.
+  Importing `services.shared.constants` never needed a `SECRET_KEY`; importing the
+  database modules did and still does.
 
 ## Order of work
 
@@ -108,7 +111,7 @@ clean, `pnpm lint && pnpm build` green.
 | 4 (done) | 1.3, 1.4, 1.5 | Guards and one deletion. No decisions needed. |
 | 5 (done) | 1.1 | Generator + drift check. Must precede 3.1. |
 | 6 | 1.2 | Blocked on the data audit (decision D1). |
-| 7 | 2.1 | Alone, pure import move.  |
+| 7 (done) | 2.1 | Alone, pure import move. |
 | 8 | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
 | 9 | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
 | 10 | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |

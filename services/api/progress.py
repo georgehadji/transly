@@ -11,8 +11,8 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.api.auth import verify_project_key
-from services.api.config import settings
 from services.api.crud import get_document
+from services.shared.config import settings
 from services.shared.db import get_db
 
 router = APIRouter(prefix="/documents/{document_id}/progress", tags=["progress"])

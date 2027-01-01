@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from services.api.config import settings
+from services.shared.config import settings
 
 logger = logging.getLogger(__name__)
 

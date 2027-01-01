@@ -7,7 +7,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from services.api.config import settings
+from services.shared.config import settings
 from services.shared.models import OPENROUTER_RERANK_URL, RERANK_MODELS
 from services.shared.models_db import TranslationMemoryEntry
 from services.worker.embeddings import EmbeddingClient

@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from services.api import progress
-from services.api.config import settings
 from services.api.middleware import (
     BodySizeLimitMiddleware,
     RateLimitMiddleware,
@@ -18,6 +17,7 @@ from services.api.middleware import (
 )
 from services.api.progress import get_valkey_client
 from services.api.routers import dashboard, documents, glossary, projects, segments
+from services.shared.config import settings
 from services.shared.db import AsyncSessionLocal, engine
 
 
