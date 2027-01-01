@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateSegment, SegmentResponse } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@transly/ui";
 import { RTL_LANGUAGES, type SupportedLanguage } from "@transly/shared";
 
@@ -29,7 +30,7 @@ export function SegmentEditor({
     mutationFn: (data: { target_text?: string; status?: string }) =>
       updateSegment(projectId, documentId, segment.id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["segments", documentId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.segments(documentId) });
       setIsEditing(false);
     },
   });

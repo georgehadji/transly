@@ -1,9 +1,15 @@
 """Tests for the dashboard terminology variance report (C3)."""
 
+from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import uuid4
+
+from services.api.main import app
 from services.api.routers.dashboard import (
     build_terminology_variance,
+    collect_targets_for_terms,
     extract_rendering,
 )
+from services.shared.db import get_db
 
 
 def _entry(source_term: str, target_term: str):
@@ -57,12 +63,30 @@ def test_terminology_variance_skips_empty_targets():
     assert report[0]["renderings"] == {"Ρωμιοί": 1}
 
 
-def test_like_pattern_escapes_wildcards():
-    from services.api.routers.dashboard import _like_pattern
+def test_terms_match_literally_and_ignore_case():
+    segments = [("Gain of 50% today", "a"), ("Gain of 500 today", "b"), ("Ο ΛΟΓΟΣ", "c")]
+    assert collect_targets_for_terms({"gain", "50%", "λόγος", "λογος"}, segments) == {
+        "gain": ["a", "b"],
+        "50%": ["a"],  # not a wildcard
+        "λόγος": [],  # accents still count
+        "λογος": ["c"],  # final sigma folds
+    }
 
-    # A literal '%' or '_' in a glossary term must match itself, not act as a
-    # LIKE wildcard, or the variance report would count unrelated segments.
-    assert _like_pattern("50%") == "%50\\%%"
-    assert _like_pattern("a_b") == "%a\\_b%"
-    assert _like_pattern("plain") == "%plain%"
-    assert _like_pattern("a\\b") == "%a\\\\b%"
+
+def test_query_count_does_not_grow_with_the_glossary(client):
+    def queries_with(glossary_size: int) -> int:
+        result = MagicMock()
+        result.all.return_value = []
+        result.scalar_one.return_value = 0
+        result.scalars.return_value.all.return_value = [
+            _entry(f"term {i}", "target") for i in range(glossary_size)
+        ]
+        db = MagicMock(execute=AsyncMock(return_value=result))
+        app.dependency_overrides[get_db] = lambda: db
+        with patch("services.api.routers.dashboard.get_project", new=AsyncMock()):
+            response = client.get(f"/projects/{uuid4()}/dashboard")
+        assert response.status_code == 200
+        assert len(response.json()["terminology_variance"]) == glossary_size
+        return db.execute.await_count
+
+    assert queries_with(1) == queries_with(50)

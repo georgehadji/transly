@@ -97,6 +97,13 @@ What implementing the items showed to be different from `consistency-remediation
 - **2.1:** no re-export is left in `services/api`; every importer uses the new path.
   Importing `services.shared.constants` never needed a `SECRET_KEY`; importing the
   database modules did and still does.
+- **2.5:** measured on 10,000 segments and 50 terms, the per-term queries took 3.5 s
+  and one fetch matched in Python 0.2 s. Python's `casefold` also matches a final
+  sigma (`ς`) with `σ`, which `ILIKE` did not, so Greek terms can match more segments.
+- **2.4:** the "add a project" form is always shown, not only for an empty list,
+  because a second browser may already hold some projects.
+- **2.3:** checked in a browser. There is no automated test until 3.4 adds a web
+  test runner.
 
 ## Order of work
 
@@ -112,7 +119,7 @@ clean, `pnpm lint && pnpm build` green.
 | 5 (done) | 1.1 | Generator + drift check. Must precede 3.1. |
 | 6 | 1.2 | Blocked on the data audit (decision D1). |
 | 7 (done) | 2.1 | Alone, pure import move. |
-| 8 | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
+| 8 (done) | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
 | 9 | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
 | 10 | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
 | 11 | 3.3 | After decision D3. |

@@ -7,6 +7,7 @@ import {
   deleteGlossaryEntry,
   listGlossary,
 } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import type { GlossaryEntryCreate } from "@transly/shared";
 import { Button } from "@transly/ui";
 
@@ -21,7 +22,7 @@ export function GlossaryEditor({ projectId }: GlossaryEditorProps) {
   const queryClient = useQueryClient();
 
   const { data: entries, isLoading } = useQuery({
-    queryKey: ["glossary", projectId],
+    queryKey: queryKeys.glossary(projectId),
     queryFn: () => listGlossary(projectId),
     enabled: !!projectId,
   });
@@ -30,7 +31,7 @@ export function GlossaryEditor({ projectId }: GlossaryEditorProps) {
     mutationFn: (data: GlossaryEntryCreate) =>
       createGlossaryEntry(projectId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["glossary", projectId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.glossary(projectId) });
       setSourceTerm("");
       setTargetTerm("");
       setContext("");
@@ -40,7 +41,7 @@ export function GlossaryEditor({ projectId }: GlossaryEditorProps) {
   const deleteMutation = useMutation({
     mutationFn: (entryId: string) => deleteGlossaryEntry(projectId, entryId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["glossary", projectId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.glossary(projectId) });
     },
   });
 

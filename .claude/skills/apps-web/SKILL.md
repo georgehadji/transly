@@ -24,8 +24,9 @@ Run: `pnpm dev` (root, via Turbo) → localhost:3000. Build: `pnpm --filter @tra
 | `app/providers.tsx` | Creates per-mount `QueryClient` with global `staleTime: 60s` — lists can be a minute stale unless invalidated. |
 | `app/page.tsx` | Home: links to dashboard/new-project, renders `<ProjectList/>`. |
 | `app/components/project-list.tsx` | Project cards from `getProjects()` — which derives the list from **localStorage keys, not the API** (empty in a fresh browser even if the API has projects). |
-| `app/components/upload-form.tsx` | Upload (.docx/.pdf only) via `uploadDocument`. Invalidates `["project", id]` but docs are cached under `["documents", id]` — uploads appear only after SSE-triggered/manual refetch. |
-| `app/components/glossary-editor.tsx` | Glossary CRUD, key `["glossary", projectId]`; field names must match API schema (`source_term`, `target_term`, `context`). |
+| `app/components/upload-form.tsx` | Upload (.docx/.pdf only) via `uploadDocument`; invalidates the documents list on success. |
+| `app/components/add-project.tsx` | Home-page form that adds a project created in another browser: pulls the UUID out of a pasted link or ID and calls `ensureProjectKeyCached`. |
+| `app/components/glossary-editor.tsx` | Glossary CRUD; field names must match API schema (`source_term`, `target_term`, `context`). |
 | `app/components/segment-editor.tsx` | Per-segment editor: edit/save/approve/reject, QA flags by severity, retry badge, `model_used`. Computes `dir` from `RTL_LANGUAGES`. Hardcoded status strings must match `segmentStatusSchema` + API. |
 | `app/dashboard/page.tsx` | Metrics: costs displayed as `value / 100_000` — **milli-cents divisor must match the API's cost unit**. Calls `ensureProjectKeyCached` in query fn. |
 | `app/projects/new/page.tsx` | Project creation; **the only place the API key is captured at creation** (`setProjectKey`). Language selects driven by `SUPPORTED_LANGUAGES`/`LANGUAGE_LABELS`. |
@@ -33,6 +34,7 @@ Run: `pnpm dev` (root, via Turbo) → localhost:3000. Build: `pnpm --filter @tra
 | `app/projects/view/project-detail.tsx` | Main workspace: upload, glossary, doc list + progress bars, Translate (shown for `ready`/`failed`) / Export DOCX (only for `reviewing`), segment column. Subscribes to SSE progress, refetches docs on terminal statuses. |
 | `lib/api.ts` | **All API access.** `fetchJson` attaches `Authorization: Bearer <projectKey>`. `getProjects()` deliberately avoids admin-only `GET /projects` — fans out `getProject(id)` over localStorage ids. EventSource can't set headers → project key passed as `?token=` query param on SSE. Upload/export/delete bypass `fetchJson` (FormData/Blob/204). |
 | `lib/auth.ts` | localStorage key store, prefix `transly:project_key:` — the de-facto "which projects exist" source; changing the prefix orphans every stored key. SSR-guarded. |
+| `lib/queryKeys.ts` | Every React Query key. Never write a key as a literal: a mismatched one makes an invalidation silently do nothing. |
 | `lib/projectKeyBootstrap.ts` | `ensureProjectKeyCached(projectId)`: recovers a lost key from public `GET /projects/{id}` (knowing the UUID is the access control — a documented, intentional gap). |
 
 ## Sync points
