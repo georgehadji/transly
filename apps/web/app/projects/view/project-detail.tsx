@@ -10,6 +10,7 @@ import {
   translateDocument,
 } from "@/lib/api";
 import { ensureProjectKeyCached } from "@/lib/projectKeyBootstrap";
+import { queryKeys } from "@/lib/queryKeys";
 import { GlossaryEditor } from "@/app/components/glossary-editor";
 import { SegmentEditor } from "@/app/components/segment-editor";
 import { UploadForm } from "@/app/components/upload-form";
@@ -25,19 +26,19 @@ export function ProjectDetail({ projectId: id }: ProjectDetailProps) {
   const [progress, setProgress] = useState<Record<string, ProgressEvent>>({});
 
   const { data: project, isLoading: projectLoading } = useQuery({
-    queryKey: ["project", id],
+    queryKey: queryKeys.project(id),
     queryFn: () => ensureProjectKeyCached(id),
     enabled: !!id,
   });
 
   const { data: documents, isLoading: docsLoading, refetch: refetchDocs } = useQuery({
-    queryKey: ["documents", id],
+    queryKey: queryKeys.documents(id),
     queryFn: () => listDocuments(id),
     enabled: !!id,
   });
 
   const { data: segments, isLoading: segmentsLoading } = useQuery({
-    queryKey: ["segments", selectedDocument],
+    queryKey: queryKeys.segments(selectedDocument),
     queryFn: () => listSegments(id, selectedDocument!),
     enabled: !!selectedDocument,
   });

@@ -146,6 +146,7 @@ class SegmentFeedback(Base):
         UUID(as_uuid=True),
         ForeignKey("projects.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     model_used = Column(String(100))
     original_target = Column(Text)

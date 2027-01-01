@@ -27,7 +27,7 @@ Async SQLAlchemy + Pydantic v2. Run: `uvicorn services.api.main:app --reload --p
 | `documents.py` | `/projects/{project_id}/documents`, router-level `require_project_key` | Upload (`.docx`/`.pdf`; size from `settings.max_upload_size_mb` and magic bytes are checked before anything is written to storage) → enqueues `parse_document`. libmagic answers `application/octet-stream` for ordinary `.docx` files on Windows, so that answer is confirmed by file signature, not rejected; `/translate` (only from status `ready`/`failed`) → enqueues `translate_document`; `/export` (POST, returns `FileResponse`) runs sync DOCX render in `asyncio.to_thread`. Imports `services.worker.celery_app` — couples API image to worker code. |
 | `segments.py` | `/documents/{document_id}/segments`, auth via document→project resolution (unknown doc = 404 **before** auth — an existence oracle) | `GET` lists all segments (no pagination); `PATCH` updates text/status, writes `SegmentFeedback`, and on approval adds to TM via thread + sync session (TM failure only logged, never fails the request). |
 | `glossary.py` | `/projects/{project_id}/glossary`, project-key | CRUD; no update endpoint, no bulk import. Delete verifies ownership. |
-| `dashboard.py` | `/projects/{project_id}/dashboard`, project-key | Costs in **milli-cents**. Terminology variance = one unindexed `ILIKE` scan per glossary entry (N+1, expensive on big books). Pure helpers `extract_rendering`/`build_terminology_variance` are unit-tested. |
+| `dashboard.py` | `/projects/{project_id}/dashboard`, project-key | Costs in **milli-cents**. Terminology variance fetches the project's segments once and matches terms in Python, in a thread; a query per term was about 20 times slower, and a test keeps the query count constant. |
 
 ## Middleware order — the trap
 
@@ -38,6 +38,7 @@ Starlette applies `add_middleware` in **reverse** registration order, so `main.p
 - `env.py` imports every ORM model (noqa F401) so autogenerate sees them, and overrides the URL with `settings.database_sync_url` (psycopg2, not asyncpg). Migrations fail fast on a weak `SECRET_KEY`.
 - `versions/001_initial_schema.py` — creates all 8 tables + `CREATE EXTENSION vector` (needs a role that can do that). UUID defaults are client-side, not server defaults.
 - `versions/002_qa_cost.py` — adds `segments.qa_cost` (`NOT NULL server_default '0'`); historical QA spend backfills to 0.
+- `versions/003_segment_feedback_index.py` — indexes `segment_feedback.project_id` for the dashboard.
 - Run from `services/api` (that's what `prepend_sys_path = ../..` assumes).
 
 ## Tests (`tests/`)

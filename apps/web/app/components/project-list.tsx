@@ -2,11 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { getProjects } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import Link from "next/link";
 
 export function ProjectList() {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["projects"],
+    queryKey: queryKeys.projects,
     queryFn: getProjects,
   });
 

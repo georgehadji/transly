@@ -5,18 +5,19 @@ import { useQuery } from "@tanstack/react-query";
 import { getDashboard, getProjects } from "@/lib/api";
 import { getProjectKey } from "@/lib/auth";
 import { ensureProjectKeyCached } from "@/lib/projectKeyBootstrap";
+import { queryKeys } from "@/lib/queryKeys";
 import Link from "next/link";
 
 export default function DashboardPage() {
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
 
   const { data: projects } = useQuery({
-    queryKey: ["projects"],
+    queryKey: queryKeys.projects,
     queryFn: getProjects,
   });
 
   const { data: dashboard, isLoading } = useQuery({
-    queryKey: ["dashboard", selectedProject],
+    queryKey: queryKeys.dashboard(selectedProject),
     queryFn: async () => {
       const projectId = selectedProject!;
       if (!getProjectKey(projectId)) {

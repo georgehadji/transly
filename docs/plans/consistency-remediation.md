@@ -522,7 +522,7 @@ work, not incidental.
 parser dependencies still boots the API. (Also removes `python-docx`/`pymupdf`
 from the API's runtime surface — see 3.5.)
 
-### 2.3 — A query-key factory for the web app
+### 2.3 — A query-key factory for the web app — done
 
 **Closes:** A live cache bug plus the class it belongs to.
 **Files:** `apps/web/lib/`, `apps/web/app/components/upload-form.tsx:19`
@@ -554,7 +554,7 @@ invalidate `qk.documents(projectId)`.
 refetches immediately. A React Testing Library test asserting the mutation's
 `onSuccess` invalidates the documents key is the durable version.
 
-### 2.4 — Name the project-discovery gap
+### 2.4 — Name the project-discovery gap — short term done
 
 **Closes:** Documents an architectural constraint that currently reads as a bug.
 **Files:** `apps/web/lib/api.ts`, `apps/web/lib/auth.ts`
@@ -578,7 +578,7 @@ rather than surprise:
 
 **Check:** none automatable; this is a product decision to record.
 
-### 2.5 — Fix the dashboard's terminology N+1
+### 2.5 — Fix the dashboard's terminology N+1 — done
 
 **Closes:** MEDIUM. Endpoint cost grows with glossary × corpus size.
 **Files:** `services/api/routers/dashboard.py`

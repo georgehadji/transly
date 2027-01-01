@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { uploadDocument } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@transly/ui";
 
 interface UploadFormProps {
@@ -16,7 +17,7 @@ export function UploadForm({ projectId }: UploadFormProps) {
   const mutation = useMutation({
     mutationFn: (f: File) => uploadDocument(projectId, f),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.documents(projectId) });
       setFile(null);
     },
   });

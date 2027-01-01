@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddProject } from "./components/add-project";
 import { ProjectList } from "./components/project-list";
 import { Button } from "@transly/ui";
 
@@ -26,6 +27,7 @@ export default function HomePage() {
         <section>
           <h2 className="mb-4 text-xl font-semibold">Projects</h2>
           <ProjectList />
+          <AddProject />
         </section>
       </div>
     </main>
