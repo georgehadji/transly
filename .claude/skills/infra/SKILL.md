@@ -10,8 +10,8 @@ description: Map of infra/ — Docker Compose (dev + prod) and nginx config — 
 | File | Purpose |
 |---|---|
 | `docker-compose.yml` | Dev stack: `postgres` (pgvector pg16), `valkey` (8), `api`, `worker` (celery `-c 2`). Build context is the **repo root** (`..`). All ports published to host; API fixed at 8000. `env_file: ../.env` is mandatory (compose fails without it) and explicit `environment:` entries override it. Storage is a host bind mount `../storage:/app/storage` shared api↔worker. Hardcoded `transly/transly/transly` creds — dev only. |
-| `docker-compose.prod.yml` | Prod stack: same four + `nginx:alpine`. **Only nginx publishes a port (80:80)** — DB/Valkey/API reachable solely on the Docker network. Worker `-c 4`, `restart: unless-stopped`. Required host env with **no default**: `POSTGRES_PASSWORD`, `CORS_ORIGINS`, `SECRET_KEY` — unset password silently yields a broken `DATABASE_URL`; pre-flight with `docker compose -f infra/docker-compose.prod.yml config`. Storage is named volume `transly_storage`. No TLS anywhere. |
-| `nginx.conf` | Full nginx config (mounted over `/etc/nginx/nginx.conf`, ro). Proxies everything to `upstream api:8000`. Rate limit `120r/m burst=20` — duplicates the API's own Valkey limiter at the same nominal rate. `client_max_body_size 100M` must track `MAX_UPLOAD_SIZE_MB`. Security headers at `http` level. **No SSE tuning** (`proxy_buffering off`/long timeouts absent) — long-lived progress streams may buffer or die at the 60s default. |
+| `docker-compose.prod.yml` | Prod stack: same four + `nginx:alpine`. **Only nginx publishes a port (80:80)** — DB/Valkey/API reachable solely on the Docker network. Worker `-c 4`, `restart: unless-stopped`. Required with **no default**: `POSTGRES_PASSWORD` (compose refuses to start without it), `CORS_ORIGINS`, `SECRET_KEY`. Always pass `--env-file .env` from the repo root: compose otherwise looks for `.env` in `infra/` and blanks all three. Pre-flight with `docker compose --env-file .env -f infra/docker-compose.prod.yml config`. Storage is named volume `transly_storage`. No TLS anywhere. |
+| `nginx.conf` | Full nginx config (mounted over `/etc/nginx/nginx.conf`, ro). Proxies everything to `upstream api:8000`. Rate limit `120r/m burst=20` — duplicates the API's own Valkey limiter at the same nominal rate. `client_max_body_size` must track `MAX_UPLOAD_SIZE_MB`. Security headers at `http` level. **No SSE tuning** (`proxy_buffering off`/long timeouts absent) — long-lived progress streams may buffer or die at the 60s default. |
 
 ## Root files
 
@@ -23,12 +23,13 @@ description: Map of infra/ — Docker Compose (dev + prod) and nginx config — 
 | `turbo.json` | Turbo 2 (`tasks` key). `build` → `^build`, outputs `.next/**`, `dist/**`; `test` depends on `build`; `lint` never cached. |
 | `requirements-dev.txt` | Both services' runtime requirements plus pytest and the pinned `ruff==0.16.1`. The one install for local checks and CI; the Docker images use only the per-service files. |
 | `ruff.toml` | `line-length = 100`; rule set pinned explicitly (`E4,E7,E9,F,I,UP`) because ruff defaults shift between releases — pair with the version in `requirements-dev.txt` (0.17.6 reports 11 extra findings). `extend-immutable-calls` for FastAPI DI is pre-staged for bugbear even though `B` isn't currently selected. |
-| `.env.example` | Template for the required `.env`: provider keys, both DB URLs (asyncpg + psycopg), three Valkey logical DBs (0=cache/1=broker/2=results), storage, `SECRET_KEY` (≥32 chars, rotating it invalidates every project API key), optional `ADMIN_API_KEY` (unset → list route 404s), CORS, `MAX_UPLOAD_SIZE_MB=100`. Gotcha: `POSTGRES_PASSWORD`/`USER`/`DB` needed by prod compose are **not** in this template. |
+| `.env.example` | Template for the required `.env`: provider keys, both DB URLs (asyncpg + psycopg), three Valkey logical DBs (0=cache/1=broker/2=results), storage, `SECRET_KEY` (≥32 chars, rotating it invalidates every project API key), optional `ADMIN_API_KEY` (unset → list route 404s), CORS, `MAX_UPLOAD_SIZE_MB=100`, and `POSTGRES_*`, which only the prod compose file reads. A test loads this template through `Settings`. |
 | `AGENTS.md` | Short agent guide. **Language list is stale** (says 5 languages) — treat `CLAUDE.md` and `services/shared/constants.py` as authoritative. |
 
 ## Sync points
 
-- nginx `client_max_body_size` ↔ `MAX_UPLOAD_SIZE_MB` ↔ the hardcoded 100MB in `services/api/routers/documents.py`.
+- nginx `client_max_body_size` must be at least `MAX_UPLOAD_SIZE_MB` + 1 (MB).
+- nginx `limit_req_zone` rate ↔ `RATE_LIMIT_PER_MINUTE`.
 - Ruff version in `requirements-dev.txt` ↔ `ruff.toml` rule set.
 - `CORS_ORIGINS` ↔ wherever the web app is served ↔ Tauri CSP.
 - Known open item from docs/plans: Docker hardening (pinned digests, trivy) was planned (fix-plan 5.2) and never done.

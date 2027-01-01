@@ -46,7 +46,7 @@ def test_upload_document_enqueues_parse_task(client):
                 new=AsyncMock(return_value=document),
             ),
             patch(
-                "services.api.routers.documents.magic.from_file",
+                "services.api.routers.documents.magic.from_buffer",
                 return_value="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ),
             patch("services.worker.celery_app.app.send_task") as mock_send,

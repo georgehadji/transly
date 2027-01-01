@@ -4,7 +4,7 @@ import logging
 import time
 
 import valkey
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -22,6 +22,32 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
         return response
+
+
+class BodySizeLimitMiddleware:
+    """Cut off a request body as soon as it exceeds the limit.
+
+    The multipart parser spools the whole body to disk before any dependency,
+    including auth, or route code runs, so a check in a handler is too late.
+    Plain ASGI because BaseHTTPMiddleware cannot see the body as it arrives.
+    """
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self.max_bytes:
+                raise HTTPException(status_code=413, detail="File too large")
+            return message
+
+        await self.app(scope, limited_receive if scope["type"] == "http" else receive, send)
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):

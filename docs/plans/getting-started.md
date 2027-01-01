@@ -15,7 +15,7 @@ Required values in `.env`:
 - `OPENROUTER_API_KEY` — your OpenRouter API key
 - `DEEPL_API_KEY` — your DeepL API key
 - `SECRET_KEY` — a strong random string used to derive project API keys
-- `POSTGRES_PASSWORD` — a secure password for the local PostgreSQL database
+- `POSTGRES_PASSWORD` — production compose file only; the development database uses fixed credentials
 
 Optional: adjust `CORS_ORIGINS` if the web app runs on a different URL.
 
@@ -94,7 +94,7 @@ python -m pytest services/api/tests services/worker/tests -v
 Validate Docker Compose configuration (requires `.env`):
 
 ```bash
-docker compose -f infra/docker-compose.prod.yml config
+docker compose --env-file .env -f infra/docker-compose.prod.yml config
 ```
 
 ## Notes

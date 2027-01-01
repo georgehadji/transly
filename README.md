@@ -145,7 +145,8 @@ All settings load through `services/api/config.py` (pydantic-settings, reads `.e
 | `SECRET_KEY` | HMAC key deriving project API keys — min 32 chars, validated at startup |
 | `ADMIN_API_KEY` | Gates project listing; the route 404s when unset |
 | `STORAGE_PATH` | Uploaded and exported document storage |
-| `CORS_ORIGINS`, `LOG_LEVEL`, `MAX_UPLOAD_SIZE_MB` | Standard operational settings |
+| `CORS_ORIGINS`, `LOG_LEVEL`, `MAX_UPLOAD_SIZE_MB`, `RATE_LIMIT_PER_MINUTE` | Standard operational settings |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Read only by the production compose file, which requires the password |
 
 `ESCALATION_ENABLED` is off by default. Escalation re-translates QA-flagged segments on the strong tier, which is only worth it where the judge's false-positive rate is known — against an earlier hallucination agent, 71% of Arabic segments carried a spurious error flag. Measure a pair with the eval harness before enabling it.
 
@@ -192,7 +193,7 @@ Live model evaluations in `services/worker/evals/` are deliberately excluded fro
 
 ```bash
 cp .env.example .env     # production secrets, DB password, API keys
-docker compose -f infra/docker-compose.prod.yml up -d
+docker compose --env-file .env -f infra/docker-compose.prod.yml up -d
 cd services/api && alembic upgrade head
 ```
 
@@ -232,9 +233,9 @@ Two things to know: translation memory is scoped per project, so a corpus seeded
 
 Project-scoped resources use no user login. Each project has a deterministic API key derived by HMAC-SHA256 over the project id and `SECRET_KEY`, compared in constant time. The frontend caches it in `localStorage` and sends it as a bearer token.
 
-Middleware, applied in order: CORS → security headers → request logging → rate limiting (120 requests/minute/IP via Valkey, failing open with a logged exception if Valkey is unreachable).
+Middleware, applied in order: CORS → security headers → request logging → rate limiting (`RATE_LIMIT_PER_MINUTE`, default 120 per IP, via Valkey, failing open with a logged exception if Valkey is unreachable) → request body size limit.
 
-Uploads are validated by magic bytes rather than extension, and filenames are sanitised against path traversal.
+Uploads are checked for size and magic bytes before they reach storage, and filenames are sanitised against path traversal.
 
 **Known gap:** `GET /projects/{id}` is intentionally public so a lost key can be recovered, which means anyone holding a project UUID can read that project's key. This is a deliberate trade-off for a single-tenant deployment and is not appropriate for multi-tenant use. Project *listing* is separately gated behind `ADMIN_API_KEY`.
 

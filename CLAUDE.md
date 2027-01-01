@@ -92,7 +92,7 @@ Requires touching multiple files in lockstep — don't just add to one constants
 
 ### Middleware/security stack (`services/api/middleware.py`, applied in `main.py`)
 
-Order matters: CORS → `SecurityHeadersMiddleware` → `RequestLoggingMiddleware` → `RateLimitMiddleware` (120 req/min/IP via Valkey, fails open with a logged exception if Valkey is unreachable).
+Order matters: CORS → `SecurityHeadersMiddleware` → `RequestLoggingMiddleware` → `RateLimitMiddleware` (`RATE_LIMIT_PER_MINUTE`, default 120 per IP, via Valkey; fails open with a logged exception if Valkey is unreachable) → `BodySizeLimitMiddleware` (cuts off uploads before the multipart parser spools them to disk). Starlette runs the last one registered first, so `main.py` lists them in reverse.
 
 ### Config
 

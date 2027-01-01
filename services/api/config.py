@@ -25,7 +25,11 @@ PLACEHOLDER_SECRET_KEYS = frozenset(
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8")
+    # extra="ignore": .env also holds POSTGRES_* for docker-compose.prod.yml, and
+    # the default refuses to start on any key that is not a field here.
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore"
+    )
 
     database_url: str = "postgresql+asyncpg://transly:transly@localhost:5432/transly"
     database_sync_url: str = "postgresql://transly:transly@localhost:5432/transly"
@@ -43,6 +47,7 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     max_upload_size_mb: int = 100
+    rate_limit_per_minute: int = 120
 
     cors_origins: str = "http://localhost:3000"
     default_worker_concurrency: int = 4
