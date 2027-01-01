@@ -42,5 +42,3 @@ The only package both `services/api` and `services/worker` may import freely. No
 - `scripts.py` ordering is load-bearing: kana/Hangul tested **before** Han (ja/ko text contains Han chars; the kana/Hangul majority must win). Script families collapse to representatives: `fa`/`ur` → `"ar"`, `uk` → `"ru"`, all Latin → `"en"`. The Latin branch is the fallback — an unknown code **fails open** (`script_matches_language(text, "xx")` is True for any lettered text). `ja` requires kana; Kanji-only strings match `"zh"` not `"ja"`.
 - `DEEPL_SUPPORTED` ⊂ `SUPPORTED_LANGUAGES` on purpose: the 16 Hy-MT2-coverage languages aren't in it (never verified live against DeepL `/languages`); they route through OpenRouter only.
 - `"zh"` = Simplified. Traditional must be a separate `zh-Hant` code, never a toggle.
-- Stale comment: `constants.py`'s `MAX_TRANSLATION_WORKERS` note points at `services/api/database.py`, which moved to `services/shared/db.py` (pool numbers still correct).
-- `TranslationDirection` in `schemas.py` is dead code (el/en-era vestige).

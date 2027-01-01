@@ -17,8 +17,8 @@ Async SQLAlchemy + Pydantic v2. Run: `uvicorn services.api.main:app --reload --p
 | `crud.py` | Thin async data-access over `services.shared.models_db`. `get_document`/`get_glossary_entry` do **not** filter by project — callers own the ownership check. Uses `metadata_` (see shared-kernel trap). |
 | `progress.py` | SSE: workers call `publish_progress(document_id, event)` → Valkey pub/sub `document:{id}:progress`; `GET /documents/{id}/progress` streams it. Auth via `?token=` query param (EventSource can't set headers). Blocking pubsub reads offloaded with `asyncio.to_thread`. |
 | `task_queue.py` | `celery_client`: queues worker tasks by name, with no worker import and no result backend. |
-| `requirements.txt` | Fully pinned, runtime only (test and lint tools are in root `requirements-dev.txt`). `python-magic` needs system `libmagic`; on Windows `python-magic-bin` replaces it and bundles the DLL. |
-| `Dockerfile` | Two-stage, non-root user. **CMD runs `alembic upgrade head` before uvicorn** — replicas race to migrate. Build context = repo root. |
+| `requirements.txt` | API-only pins on top of `services/requirements.txt`, which the worker includes too. Runtime only (test and lint tools are in root `requirements-dev.txt`). `python-magic` needs system `libmagic`; on Windows `python-magic-bin` replaces it and bundles the DLL. |
+| `Dockerfile` | Two-stage, non-root user. **Does not migrate**: the compose `migrate` service does, and any other deployment must run `alembic upgrade head` itself. Build context = repo root. |
 
 ## Routers (`routers/`)
 

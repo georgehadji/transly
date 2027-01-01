@@ -4,7 +4,7 @@ import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,9 @@ router = APIRouter(
 
 
 class DashboardResponse(BaseModel):
+    # model_performance is API contract; pydantic reserves the model_ prefix.
+    model_config = ConfigDict(protected_namespaces=())
+
     project_id: UUID
     total_segments: int
     segments_by_status: dict[str, int]

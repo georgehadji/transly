@@ -2,13 +2,13 @@
   "name": "transly",
   "version": "0.1.0",
   "private": true,
-  "description": "Greek-English book and document translation platform with LLM routing",
+  "description": "Book and document translation platform with LLM routing",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "dev:api": "docker compose -f infra/docker-compose.yml up -d && uvicorn services.api.main:app --reload --port 8000",
+    "dev:api": "docker compose -f infra/docker-compose.yml up -d postgres valkey && uvicorn services.api.main:app --reload --port 8000",
     "dev:worker": "celery -A services.worker.celery_app worker -l info",
     "db:up": "docker compose -f infra/docker-compose.yml up -d",
     "db:down": "docker compose -f infra/docker-compose.yml down"

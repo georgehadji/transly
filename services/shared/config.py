@@ -42,15 +42,12 @@ class Settings(BaseSettings):
     storage_path: str = "./storage"
 
     secret_key: str = "change-me"
-    algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
 
     log_level: str = "INFO"
     max_upload_size_mb: int = 100
     rate_limit_per_minute: int = 120
 
     cors_origins: str = "http://localhost:3000"
-    default_worker_concurrency: int = 4
 
     openrouter_api_key: str | None = None
     deepl_api_key: str | None = None

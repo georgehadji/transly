@@ -45,7 +45,7 @@ logging.basicConfig(
 
 app = FastAPI(
     title="Transly API",
-    description="Greek-English book and document translation platform",
+    description="Book and document translation platform",
     version="0.1.0",
     lifespan=lifespan,
 )

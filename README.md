@@ -94,7 +94,7 @@ Defined in one place, `services/shared/models.py` — a test fails if a model id
 | Fallback chain | `openai/gpt-5.6-terra` → `anthropic/claude-sonnet-5` → `openai/gpt-4o` |
 | QA judge | `qwen/qwen3.7-plus` |
 | Embeddings | `openai/text-embedding-3-small` |
-| Rerankers | `cohere/rerank-4-fast` → `rerank-4-pro` → `voyageai/rerank-2.5-lite` → `rerank-2.5` → `cohere/rerank-v3.5` |
+| Rerankers | `cohere/rerank-4-fast` → `rerank-4-pro` → `voyageai/rerank-2.5-lite` → `rerank-2.5` → `cohere/rerank-v3.5` → `qwen/qwen3-reranker-8b` |
 
 Specific language pairs override the default tiers via `MODEL_ROUTES`.
 
@@ -194,8 +194,9 @@ Live model evaluations in `services/worker/evals/` are deliberately excluded fro
 ```bash
 cp .env.example .env     # production secrets, DB password, API keys
 docker compose --env-file .env -f infra/docker-compose.prod.yml up -d
-cd services/api && alembic upgrade head
 ```
+
+A one-shot `migrate` service applies database migrations before the API and worker start. Outside compose, run `alembic upgrade head` as a deploy step: the API image does not.
 
 The production compose file exposes no database, cache, API, or worker ports — only nginx publishes, and everything else is reached through it.
 

@@ -11,7 +11,7 @@ export default function HomePage() {
           <div>
             <h1 className="text-3xl font-bold">Transly</h1>
             <p className="text-gray-600">
-              Greek-English book and document translation
+              Book and document translation
             </p>
           </div>
           <div className="flex items-center gap-3">

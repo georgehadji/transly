@@ -612,7 +612,7 @@ dashboard issues a constant number regardless of glossary size.
 Individually minor; collectively they are what makes the repo read as
 inconsistent. Batch them, do not spread them across PRs.
 
-### 3.1 — Delete dead code
+### 3.1 — Delete dead code — done
 
 All verified as having zero consumers repo-wide:
 
@@ -627,7 +627,7 @@ All verified as having zero consumers repo-wide:
 Each deletion is safe only because the grep was exhaustive; re-run it at the time
 of the change rather than trusting this table.
 
-### 3.2 — `packages/ui` class merging
+### 3.2 — `packages/ui` class merging — done (documented)
 
 `Button` concatenates `className` onto its variant classes, so `bg-green-600`
 collides with the variant's `bg-blue-600` and the winner is decided by CSS source
@@ -656,7 +656,7 @@ product) or wire it up properly. Then fix the icon array and make the CSP
 `connect-src` build-time configurable alongside `NEXT_PUBLIC_API_URL`, which it
 must already match.
 
-### 3.4 — Close the test-coverage gaps that hide regressions
+### 3.4 — Close the test-coverage gaps that hide regressions — done
 
 - **Eval datasets:** 18 `.jsonl` files exist; `test_evals_datasets.py` validates
   3 by name. Iterate the directory instead of listing filenames, inferring the
@@ -670,7 +670,7 @@ must already match.
   (the query-key invalidation from 2.3 is a good first one) or state plainly in
   CI that the frontend is lint-and-build-gated only.
 
-### 3.5 — Build and packaging hygiene
+### 3.5 — Build and packaging hygiene — done except the trivy scan
 
 - `pytest`/`pytest-asyncio` ship in `services/api/requirements.txt` and therefore
   into the production image. Split a `requirements-dev.txt`.
@@ -687,7 +687,7 @@ must already match.
   Either bring up only `postgres valkey` (as every doc instructs) or drop the
   script.
 
-### 3.6 — Correct the stale documentation
+### 3.6 — Correct the stale documentation — done
 
 - `AGENTS.md` states five supported languages; there are 26. It also predates the
   shared kernel. Either refresh it or delete it in favour of `CLAUDE.md`, which is

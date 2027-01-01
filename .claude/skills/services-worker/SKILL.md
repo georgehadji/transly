@@ -62,7 +62,7 @@ Run: `celery -A services.worker.celery_app worker -l info -P solo` (`-P solo` re
 
 - `run_quality.py` — blind multi-model translation scoring per pair; run explicitly with `pytest services/worker/evals -m eval` or as a module. Records erroring models as failures (a model that drops requests is unusable regardless of score); per-case seeded RNG for reproducibility; `_score_batch` returns `None` per unscoreable candidate instead of raising.
 - `run_qa.py` — judge-model confusion matrices over the hand-labelled sets; exercises the split Fluency/Hallucination agents (why they still exist).
-- `datasets/` — 16 quality sets (50 rows each) + hallucination/fluency labelled sets; README documents schema and labelling rules ("never silently edit a label without re-verifying"). Only 3 files are schema-checked in CI (`test_evals_datasets.py`).
+- `datasets/` — 16 quality sets (50 rows each) + hallucination/fluency labelled sets; README documents schema and labelling rules ("never silently edit a label without re-verifying"). `test_evals_datasets.py` schema-checks every file, by filename suffix.
 
 ## exporters/
 
@@ -74,7 +74,7 @@ Run: `celery -A services.worker.celery_app worker -l info -P solo` (`-P solo` re
 |---|---|
 | `test_classifier.py` | Routing per language (incl. the 16 Hy-MT2 languages → OpenRouter DEFAULT_TIER), complexity, TM route-down, alias table + deliberate non-foldings, the `"deepl"`-as-model regression. |
 | `test_gateway.py` | Cost rounding, DeepL→OpenRouter fallback, health ordering, circuit-breaker concurrency (200-thread), half-open single-probe, breaker stops dead DeepL after 3 tries. |
-| `test_parsers.py` | Arabic repairs, margin-header stripping, wrapped-line merging, caseless heading detection. Two tests skipif-gated on a gitignored PDF — never run in CI. |
+| `test_parsers.py` | Arabic repairs, margin-header stripping, wrapped-line merging, caseless heading detection. One test parses a PDF it generates; no real book is tested. |
 | `test_qa_agents.py` | Verdict whole-word matching, consistency script checks, pipeline cost attribution + agent-failure tolerance. |
 | `test_token_savings.py` | Every saving in `docs/research/token-consumption.md`: has_letters, combined judge single-call, batch judge marker matching, cache_control breakpoint. |
 | `test_single_source_of_truth.py` | Model ids/URLs/credentials only in `services/shared/models.py` / Settings; pricing coverage; py↔TS language + SegmentStatus parity. |

@@ -29,6 +29,21 @@ services:
       timeout: 5s
       retries: 5
 
+  # Runs once and exits. The API and worker wait for it.
+  migrate:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    working_dir: /app/services/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      - DATABASE_SYNC_URL=postgresql://transly:transly@postgres:5432/transly
+    env_file:
+      - ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: ..
@@ -49,8 +64,8 @@ services:
     volumes:
       - ../storage:/app/storage
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
     healthcheck:
@@ -77,8 +92,8 @@ services:
     volumes:
       - ../storage:/app/storage
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
     command: ["celery", "-A", "services.worker.celery_app", "worker", "-l", "info", "-c", "2"]

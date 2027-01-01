@@ -6,7 +6,7 @@ import { Providers } from "./providers";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Transly — Greek-English Translation",
+  title: "Transly — Book and Document Translation",
   description: "Book and document translation platform",
 };
 

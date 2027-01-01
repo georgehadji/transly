@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1
-# Pin the digest in production CI to avoid supply-chain surprises.
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS builder
 
 WORKDIR /app
 
@@ -11,11 +10,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libmagic-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY services/api/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir --user -r requirements.txt
+COPY services/requirements.txt services/
+COPY services/api/requirements.txt services/api/
+RUN pip install --no-cache-dir --user -r services/api/requirements.txt
 
 # --- Runtime stage ---
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runtime
 
 WORKDIR /app
 
@@ -42,5 +42,6 @@ USER transly
 
 EXPOSE 8000
 
-# Run migrations then start the API server.
-CMD ["sh", "-c", "cd services/api && alembic upgrade head && cd /app && uvicorn services.api.main:app --host 0.0.0.0 --port 8000"]
+# Does not migrate, or several replicas would race. Run `alembic upgrade head`
+# from services/api first, as the compose `migrate` service does.
+CMD ["uvicorn", "services.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

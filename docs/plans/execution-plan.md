@@ -56,13 +56,13 @@ from 0.17.6, so no source change was needed. When upgrading ruff: `UP017` is a
 safe autofix, but ignore `UP042`, because `StrEnum` changes the `str()` and
 `format()` output of the status enums.
 
-### N4 — Pydantic protected-namespace warnings
+### N4 — Pydantic protected-namespace warnings — **done (PR 10)**
 Fields `model_used` and `model_performance` collide with the `model_`
 namespace. Set `model_config = ConfigDict(protected_namespaces=())` on those two
 schemas. Do not rename the fields; they are API contract.
 **Check:** suite runs with zero `UserWarning`.
 
-### N5 — Stale docs beyond 3.6
+### N5 — Stale docs beyond 3.6 — **done (PR 10)**
 - `package.json` description says "Greek-English"; 26 languages are supported.
 - `CLAUDE.md` names one reranker, `README.md` a five-model chain. Reconcile both
   to `services/shared/models.py`.
@@ -102,12 +102,20 @@ What implementing the items showed to be different from `consistency-remediation
   sigma (`ς`) with `σ`, which `ILIKE` did not, so Greek terms can match more segments.
 - **2.4:** the "add a project" form is always shown, not only for an empty list,
   because a second browser may already hold some projects.
-- **2.3:** checked in a browser. There is no automated test until 3.4 adds a web
-  test runner.
+- **2.3:** checked in a browser. PR 10 added the automated test.
 - **2.2:** `DocxExporter` was not the only coupling left. `routers/segments.py` also
   imports `TranslationMemory`, and adds approved segments inline. A test now pins
   both imports so no third one appears. `pymupdf` is gone from the API image;
   `python-docx` stays until export is a task (D2).
+- **3.2:** no `Button` overrides a variant's color today, so no `tailwind-merge`.
+- **3.4:** the skipped parser tests became one test on a PDF it generates itself, so
+  the headers and headings of a real book are no longer checked anywhere.
+- **3.5, pins:** pip constraints files cannot hold extras such as `celery[redis]`, so
+  both services include `services/requirements.txt` instead.
+- **3.5, trivy:** not added. It would turn CI red on findings in base images that this
+  repository cannot fix, so it needs a severity policy from the owner first.
+- **3.5, digests:** pinned images no longer pick up security patches by themselves.
+  Someone, or Dependabot, has to move the digests.
 
 ## Order of work
 
@@ -125,7 +133,7 @@ clean, `pnpm lint && pnpm build` green.
 | 7 (done) | 2.1 | Alone, pure import move. |
 | 8 (done) | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
 | 9 (done) | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
-| 10 | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
+| 10 (done) | 3.1, 3.2, 3.4, rest of 3.5, 3.6, N4, N5 | Hygiene, batched. |
 | 11 | 3.3 | After decision D3. |
 
 ## Decisions needed from the owner
@@ -135,8 +143,7 @@ clean, `pnpm lint && pnpm build` green.
 - **D2 (2.2 export half):** make DOCX export an async task? It changes the
   download UX. Default: defer.
 - **D3 (3.3):** delete the unused Vite SPA in `apps/desktop`? Default: delete.
-- **D4 (3.6):** delete `AGENTS.md` in favour of `CLAUDE.md`, or refresh it?
-  Default: delete.
+- **D4 (3.6):** resolved: `AGENTS.md` deleted in favour of `CLAUDE.md`.
 - **D5 (CI):** enable Actions runners in repository settings. Nothing above can
   be validated in CI until then.
 
