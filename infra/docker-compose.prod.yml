@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-transly}
       # Compose looks for .env next to this file, so the root one must be named.
@@ -15,7 +15,7 @@ services:
       retries: 5
 
   valkey:
-    image: valkey/valkey:8
+    image: valkey/valkey:8@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
     volumes:
       - valkey_data:/data
     healthcheck:
@@ -23,6 +23,22 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Runs once and exits. The API and worker wait for it.
+  migrate:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    working_dir: /app/services/api
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      - DATABASE_SYNC_URL=postgresql://${POSTGRES_USER:-transly}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transly}
+      - SECRET_KEY=${SECRET_KEY}
+    env_file:
+      - ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   api:
     build:
@@ -47,8 +63,8 @@ services:
     volumes:
       - transly_storage:/app/storage
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
     healthcheck:
@@ -75,15 +91,15 @@ services:
     volumes:
       - transly_storage:/app/storage
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
     command: ["celery", "-A", "services.worker.celery_app", "worker", "-l", "info", "-c", "4"]
     restart: unless-stopped
 
   nginx:
-    image: nginx:alpine
+    image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     ports:
       - "80:80"
     volumes:

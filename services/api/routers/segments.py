@@ -69,7 +69,8 @@ class SegmentResponse(BaseModel):
     model_used: str | None
     qa_flags: dict | None
 
-    model_config = ConfigDict(from_attributes=True)
+    # model_used is API contract; pydantic reserves the model_ prefix.
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
 
 @router.get("", response_model=list[SegmentResponse])

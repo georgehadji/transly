@@ -67,9 +67,9 @@ services/shared Python constants/schemas shared by api + worker
 
 1. **Upload** (`services/api/routers/documents.py`) stores the file and enqueues `services.worker.tasks.parse_document`.
 2. **Parse** (`services/worker/tasks/parse_document.py`): `ParserFactory` (DOCX/PDF) builds a chapter/paragraph AST, `Segmenter` splits paragraphs into `Segment` rows (status `pending`).
-3. **Translate** (`services/worker/tasks/translate_document.py`), triggered via the `/translate` endpoint, processes pending segments with bounded thread concurrency (`MAX_TRANSLATION_WORKERS = 3`), each on its own DB session:
+3. **Translate** (`services/worker/tasks/translate_document.py`), triggered via the `/translate` endpoint, processes pending segments with bounded thread concurrency (`MAX_TRANSLATION_WORKERS = 12`), each on its own DB session:
    - `SegmentClassifier` (`services/worker/router/classifier.py`) picks DeepL vs. an OpenRouter model based on language support, script-matching, and complexity heuristics (length, line breaks, tabular content).
-   - `TranslationMemory` (`services/worker/translation_memory.py`) fetches pgvector nearest-neighbor examples, reranked via OpenRouter's `cohere/rerank-v3.5`, for few-shot prompting.
+   - `TranslationMemory` (`services/worker/translation_memory.py`) fetches pgvector nearest-neighbor examples, reranked through the `RERANK_MODELS` chain in `services/shared/models.py`, for few-shot prompting.
    - `TranslationGateway` (`services/worker/router/gateway.py`) executes the call with a per-provider in-memory `CircuitBreaker` and an OpenRouter model fallback chain; DeepL failures fall through to OpenRouter.
    - `QAPipeline` (`services/worker/agents/pipeline.py`) runs terminology/consistency/fluency/hallucination agents; any error/warning flag sets segment status to `qa_flagged`, otherwise `translated`. Individual agent exceptions are captured as `info`-severity flags rather than failing the segment.
 4. **Review**: human approves/edits/rejects segments in the web editor (`segment-editor.tsx`); approvals feed `SegmentFeedback` and can populate TM as `approved` entries.

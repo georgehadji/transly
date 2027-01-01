@@ -7,6 +7,7 @@ import fitz
 import pytest
 from docx import Document as DocxDocument
 
+from services.shared.scripts import script_matches_language
 from services.worker.parsers.base import (
     Paragraph,
     merge_wrapped_lines,
@@ -243,79 +244,26 @@ def test_heading_detection_keeps_cased_signals():
     assert parser._is_likely_heading("Σημείωση:", block) is True
 
 
-def _arabic_book_path() -> str:
-    return os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "..",
-        "..",
-        "Texts",
-        "My Syn shall not fade (Final).pdf",
-    )
-
-
-@pytest.mark.skipif(
-    not os.path.isfile(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "Texts",
-            "My Syn shall not fade (Final).pdf",
+def test_pdf_parse_strips_running_headers_and_detects_arabic_headings(tmp_path):
+    """B1 and B3 through the whole parser, not only its helpers."""
+    doc = fitz.open()
+    for number in range(5):
+        page = doc.new_page()
+        page.insert_text((72, 30), f"{number + 1} The Running Title", fontsize=10)
+        page.insert_htmlbox(
+            fitz.Rect(72, 150, 500, 200), '<p dir="rtl" style="font-size:28px">مقدمة الكتاب</p>'
         )
-    ),
-    reason="Arabic source book not present (gitignored)",
-)
-def test_arabic_book_running_headers_are_stripped():
-    """B1 regression on the real book: the running book-title header
-    ('12 Ο ήλιος δεν θα δύσει' in the observed output) must not become
-    segments. 60 pages covers enough repetitions to cross the 40% threshold."""
-    book = _arabic_book_path()
-    parser = PdfParser()
-    ast = parser.parse(book, max_pages=60)
-    texts = [p.text for ch in ast.chapters for p in ch.paragraphs]
-
-    # The observed defect: the book-title running header ('شمسي لن تغيب',
-    # rendered as '12 Ο ήλιος δεν θα δύσει') became a translated, billed
-    # segment. No short paragraph may carry it any more.
-    assert not any("شمسـي" in t and len(t) < 30 for t in texts)
-
-    # The filter must actually have fired on real pages, or the assertion
-    # above would be vacuous.
-    doc = fitz.open(book)
-    pages = []
-    for i, page in enumerate(doc):
-        if i >= 60:
-            break
-        pages.append((page.rect.height, page.get_text("blocks")))
+        page.insert_text((72, 300), f"Body paragraph {number} ends here.", fontsize=12)
+        page.insert_text((72, 400), f"Another paragraph {number} ends here.", fontsize=12)
+    path = str(tmp_path / "book.pdf")
+    doc.save(path)
     doc.close()
-    repeated = repeated_margin_blocks(pages)
-    assert "شمسـي لـن تغيـب" in repeated
 
-
-@pytest.mark.skipif(
-    not os.path.isfile(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "Texts",
-            "My Syn shall not fade (Final).pdf",
-        )
-    ),
-    reason="Arabic source book not present (gitignored)",
-)
-def test_arabic_book_detects_arabic_headings():
-    """B3 regression: Arabic headings must be detected at all, not just Latin
-    bibliography lines."""
-    from services.shared.scripts import script_matches_language
-
-    parser = PdfParser()
-    ast = parser.parse(_arabic_book_path(), max_pages=20)
-    headings = [p.text for ch in ast.chapters for p in ch.paragraphs if p.style == "heading"]
-    assert any(script_matches_language(h, "ar") for h in headings)
+    paragraphs = [p for ch in PdfParser().parse(path).chapters for p in ch.paragraphs]
+    texts = [p.text for p in paragraphs]
+    assert not any("Running Title" in text for text in texts)
+    assert sum("ends here." in text for text in texts) == 10
+    assert any(p.style == "heading" and script_matches_language(p.text, "ar") for p in paragraphs)
 
 
 def test_repair_arabic_leaves_correct_text_alone():

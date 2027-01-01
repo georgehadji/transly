@@ -9,11 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from services.shared.constants import SUPPORTED_LANGUAGES
 
 
-class TranslationDirection(str, Enum):
-    EL_TO_EN = "el_to_en"
-    EN_TO_EL = "en_to_el"
-
-
 class ProjectStatus(str, Enum):
     DRAFT = "draft"
     ACTIVE = "active"

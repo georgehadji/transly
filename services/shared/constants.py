@@ -6,7 +6,7 @@
 # provider translate, then two QA judges), so throughput is bound by latency
 # rather than CPU. At 3 the full Paisios book projected to 56 hours.
 #
-# Ceiling is the sync database pool in services/api/database.py, which allows
+# Ceiling is the sync database pool in services/shared/db.py, which allows
 # pool_size 5 plus max_overflow 10; every worker thread takes its own session,
 # so this must stay below 15.
 MAX_TRANSLATION_WORKERS = 12

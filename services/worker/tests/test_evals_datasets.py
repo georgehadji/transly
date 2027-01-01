@@ -12,26 +12,24 @@ import pytest
 
 DATASETS = Path(__file__).resolve().parents[1] / "evals" / "datasets"
 
-# filename -> expected keys per row
-EXPECTED_SCHEMAS = {
-    "el_en_quality.jsonl": {"source", "reference"},
-    "ar_el_hallucination.jsonl": {"source", "target", "label"},
-    "el_en_fluency.jsonl": {"source", "target", "label"},
+# filename suffix -> (keys per row, allowed labels)
+SCHEMAS = {
+    "quality": ({"source", "reference"}, None),
+    "hallucination": ({"source", "target", "label"}, {"YES", "NO"}),
+    "fluency": ({"source", "target", "label"}, {"GOOD", "OKAY", "POOR"}),
 }
 
-LABEL_VALUES = {
-    "ar_el_hallucination.jsonl": {"YES", "NO"},
-    "el_en_fluency.jsonl": {"GOOD", "OKAY", "POOR"},
-}
+FILENAMES = sorted(path.name for path in DATASETS.glob("*.jsonl"))
 
 
-@pytest.mark.parametrize("filename", sorted(EXPECTED_SCHEMAS))
+def test_datasets_are_found():
+    assert FILENAMES
+
+
+@pytest.mark.parametrize("filename", FILENAMES)
 def test_dataset_schema(filename):
     path = DATASETS / filename
-    assert path.is_file(), f"missing dataset {filename}"
-
-    expected_keys = EXPECTED_SCHEMAS[filename]
-    allowed_labels = LABEL_VALUES.get(filename)
+    expected_keys, allowed_labels = SCHEMAS[path.stem.rsplit("_", 1)[1]]
     seen = 0
     with path.open(encoding="utf-8") as fh:
         for lineno, line in enumerate(fh, 1):

@@ -42,4 +42,4 @@ Run: `pnpm dev` (root, via Turbo) → localhost:3000. Build: `pnpm --filter @tra
 - Status strings in components ↔ `packages/shared` zod enums ↔ API lifecycle.
 - `NEXT_PUBLIC_API_URL` ↔ backend `CORS_ORIGINS` ↔ Tauri CSP `connect-src`.
 - Upload extension whitelist ↔ API upload validation.
-- No test script; root `pnpm test` is a no-op for this package. Lint: `next lint` (inline config in package.json).
+- Tests: Vitest + Testing Library, `*.test.tsx` beside the component; `pnpm --filter @transly/web test`. Only the upload refetch is covered. Vitest and jsdom are held below their newest majors, which need Node 22; CI runs Node 20. Lint: `next lint` (inline config in package.json).
