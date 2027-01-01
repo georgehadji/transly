@@ -166,20 +166,22 @@ def test_generated_ts_languages_are_up_to_date():
     )
 
 
-def test_segment_status_enum_matches_the_ts_schema():
+@pytest.mark.parametrize("enum_name", ["ProjectStatus", "DocumentStatus", "SegmentStatus"])
+def test_status_enums_match_the_ts_schemas(enum_name):
     """A status value added to one side and not the other is exactly how the
     'failed' status shipped in schemas.py before this test existed - correct
     in the DB, absent from the enum meant to describe it."""
-    from services.shared.schemas import SegmentStatus
+    from services.shared import schemas
 
+    schema_name = f"{enum_name[0].lower()}{enum_name[1:]}Schema"
     ts_path = SERVICES.parents[0] / "packages" / "shared" / "src" / "types" / "project.ts"
     ts_source = ts_path.read_text(encoding="utf-8")
-    match = re.search(r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)", ts_source, re.DOTALL)
-    assert match, "segmentStatusSchema not found in project.ts"
+    match = re.search(rf"{schema_name} = z\.enum\(\[(.*?)\]\)", ts_source, re.DOTALL)
+    assert match, f"{schema_name} not found in project.ts"
     ts_values = set(re.findall(r'"(\w+)"', match.group(1)))
 
-    py_values = {member.value for member in SegmentStatus}
+    py_values = {member.value for member in getattr(schemas, enum_name)}
     assert py_values == ts_values, (
-        f"SegmentStatus (Python) vs segmentStatusSchema (TS) disagree: "
+        f"{enum_name} (Python) vs {schema_name} (TS) disagree: "
         f"python-only={py_values - ts_values}, ts-only={ts_values - py_values}"
     )

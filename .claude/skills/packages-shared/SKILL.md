@@ -23,9 +23,9 @@ Private workspace package consumed by `apps/web` via `workspace:*`. Ships **raw 
 Enforced by `services/worker/tests/test_single_source_of_truth.py`, which **regex-scrapes the raw TS source** — formatting is load-bearing, not just values:
 
 - `languages.generated.ts` must equal the generator's output exactly.
-- `segmentStatusSchema` must match `services/shared/schemas.py::SegmentStatus`. Scraped with `r"segmentStatusSchema = z\.enum\(\[(.*?)\]\)"` — keep the literal `z.enum([...])` call shape.
+- `projectStatusSchema`, `documentStatusSchema` and `segmentStatusSchema` must match `ProjectStatus`, `DocumentStatus` and `SegmentStatus` in `services/shared/schemas.py`. Scraped by name — keep the literal `xStatusSchema = z.enum([...])` call shape.
 
-**Unguarded mirrors** (keep in sync by hand): `documentStatusSchema`, everything in `document.ts`. Known divergence: TS `projectStatusSchema` has 4 values incl. `"completed"`, but Python `ProjectStatus` has 3 with `COMPLETED = "archived"` — the backend never emits `"completed"`.
+**Unguarded mirrors** (keep in sync by hand): everything in `document.ts`.
 
 ## Gotchas
 

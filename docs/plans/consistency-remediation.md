@@ -332,7 +332,7 @@ keep Python `LANGUAGE_LABELS` only because the generator reads it.
 **Check:** add a language to `constants.py` only, run CI: the drift check fails
 until the generator is re-run. Then the full suite passes with no TS edit.
 
-### 1.2 — Enforce parity for all three status enums, and fix the live drift
+### 1.2 — Enforce parity for all three status enums, and fix the live drift — done
 
 **Closes:** Live, undetected `ProjectStatus` divergence.
 **Files:** `services/shared/schemas.py:18-32`, `packages/shared/src/types/project.ts:71-86`

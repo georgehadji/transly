@@ -132,7 +132,7 @@ clean, `pnpm lint && pnpm build` green.
 | 3 (done) | 0.2, 0.1, missing broker dependency | Both need the prod compose stack to verify. 0.1 has no unit test; run the `curl -N` smoke check. |
 | 4 (done) | 1.3, 1.4, 1.5 | Guards and one deletion. No decisions needed. |
 | 5 (done) | 1.1 | Generator + drift check. Must precede 3.1. |
-| 6 | 1.2 | Blocked on the data audit (decision D1). |
+| 6 (done) | 1.2 | No data migration needed (decision D1). |
 | 7 (done) | 2.1 | Alone, pure import move. |
 | 8 (done) | 2.3, 2.5, 2.4 (UI hint only) | Independent. |
 | 9 (done) | 2.2 dispatch half | Removes worker imports from the API. Export half deferred (D2). |
@@ -141,8 +141,8 @@ clean, `pnpm lint && pnpm build` green.
 
 ## Decisions needed from the owner
 
-- **D1 (blocks 1.2):** run `SELECT DISTINCT status FROM projects` on production.
-  Any `completed` row turns 1.2 into a data migration.
+- **D1 (1.2):** resolved: there is no production database yet, so no row can hold
+  `completed` and 1.2 needs no data migration.
 - **D2 (2.2 export half):** make DOCX export an async task? It changes the
   download UX. Default: defer.
 - **D3 (3.3):** resolved: the unused Vite SPA in `apps/desktop` is deleted.
