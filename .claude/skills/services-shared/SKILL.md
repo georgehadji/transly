@@ -20,7 +20,8 @@ The only package both `services/api` and `services/worker` may import freely. No
 
 ## Test-enforced invariants (`services/worker/tests/test_single_source_of_truth.py`)
 
-- No vendor-prefixed model id or provider URL literal anywhere in `services/` outside `models.py` (regex scan; comment lines skipped). Note: the vendor alternation doesn't yet include `x-ai` or `tencent` — ids with those prefixes would slip through elsewhere.
+- No vendor-prefixed model id or provider URL literal anywhere in `services/` outside `models.py` (regex scan; comment lines skipped). Any quoted `word/word` string counts, whatever the vendor; only MIME types are exempt.
+- `EMBEDDING_MODEL` and the `Vector(1536)` column are pinned as a pair. Changing the model needs a migration and a re-embed of every TM row, even at the same dimension.
 - Every model in fallback chain / tier constants / `QA_JUDGE_MODEL` / `MODEL_ROUTES` must be in `MODEL_PRICING`; `DEFAULT_TIER` must equal the global constants.
 - No raw `os.getenv("*KEY*")` reads in `services/` — secrets come only from `services.api.config.Settings`.
 - `SUPPORTED_LANGUAGES` (py) == the TS list in `packages/shared/src/types/project.ts`; `LANGUAGE_LABELS` must cover it.
