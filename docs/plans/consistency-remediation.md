@@ -280,7 +280,7 @@ incomplete guard. The fix in every case is to make the guard total or remove the
 duplication — never a one-time manual reconciliation, which regresses on the next
 edit.
 
-### 1.1 — Generate the language constants instead of mirroring them
+### 1.1 — Generate the language constants instead of mirroring them — done
 
 **Closes:** The root cause of the adding-a-language checklist.
 **Files:** `services/shared/constants.py`, `packages/shared/src/types/`, CI

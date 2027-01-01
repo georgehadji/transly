@@ -14,7 +14,8 @@ The only package both `services/api` and `services/worker` may import freely. No
 | `models.py` | **LLM model registry — single source of truth** for model ids, provider URLs, pricing. `TRANSLATION_MODEL_CHEAP`/`STRONG` (qwen3.7-plus/max), `ModelTier` + `DEFAULT_TIER`, per-pair `MODEL_ROUTES` + `tier_for()`, `TRANSLATION_FALLBACK_MODELS` (one vendor each so one outage can't exhaust the chain), `QA_JUDGE_MODEL`, `EMBEDDING_MODEL`, `RERANK_MODELS`, `MODEL_PRICING` (USD/1M tokens), `DEEPL_MILLI_CENTS_PER_CHAR`. Comments are load-bearing eval history — don't strip them. |
 | `models_db.py` | **SQLAlchemy ORM models** (unrelated to models.py despite the name): `User`, `Project`, `Document`, `Chapter`, `Segment`, `GlossaryEntry`, `TranslationMemoryEntry`, `SegmentFeedback`. |
 | `db.py` | Async engine/session (API, pool 10+20) and sync engine/session (workers/Alembic, pool 5+10), `Base`, `get_db()`. |
-| `constants.py` | `MAX_TRANSLATION_WORKERS = 12`, `TM_ROUTE_DOWN_THRESHOLD = 0.10`, `SUPPORTED_LANGUAGES` (26), `DEEPL_SUPPORTED` (10), `RTL_LANGUAGES`, `LANGUAGE_NAMES`, `LANGUAGE_LABELS`. |
+| `constants.py` | `MAX_TRANSLATION_WORKERS = 12`, `TM_ROUTE_DOWN_THRESHOLD = 0.10`, `LANGUAGE_LABELS` (defines the 26 languages and their order in the UI), `SUPPORTED_LANGUAGES` (derived from it), `DEEPL_SUPPORTED` (10), `RTL_LANGUAGES` (read only by the generator). |
+| `generate_language_ts.py` | Writes the TypeScript copy of the language constants. |
 | `schemas.py` | Shared Pydantic v2: `ProjectStatus`, `DocumentStatus`, `SegmentStatus` enums; `ProjectCreate/Response` (language validators live here → the API's 422s), glossary schemas. |
 | `scripts.py` | Unicode script detection shared by routing (classifier) and QA (ConsistencyAgent): `script_matches_language`, `has_letters`, `script_letter_counts`, `dominant_script_language`. Ranges for Arabic, Greek (incl. polytonic), Hangul, Han, Kana, Cyrillic, Devanagari, Thai, Hebrew. |
 
@@ -24,10 +25,10 @@ The only package both `services/api` and `services/worker` may import freely. No
 - `EMBEDDING_MODEL` and the `Vector(1536)` column are pinned as a pair. Changing the model needs a migration and a re-embed of every TM row, even at the same dimension.
 - Every model in fallback chain / tier constants / `QA_JUDGE_MODEL` / `MODEL_ROUTES` must be in `MODEL_PRICING`; `DEFAULT_TIER` must equal the global constants.
 - No raw `os.getenv("*KEY*")` reads in `services/` — secrets come only from `services.api.config.Settings`.
-- `SUPPORTED_LANGUAGES` (py) == the TS list in `packages/shared/src/types/project.ts`; `LANGUAGE_LABELS` must cover it.
+- `packages/shared/src/types/languages.generated.ts` must equal the output of `python -m services.shared.generate_language_ts`. Re-run it after changing `LANGUAGE_LABELS` or `RTL_LANGUAGES`.
 - `SegmentStatus` (py) == TS `segmentStatusSchema`.
 
-**Not enforced (known drift):** TS `projectStatusSchema` has `"completed"` which Python lacks (`ProjectStatus.COMPLETED = "archived"` — name/value disagree); `DocumentStatus`, `RTL_LANGUAGES`, `LANGUAGE_NAMES` parity unguarded. Python `RTL_LANGUAGES`/`LANGUAGE_NAMES`/`LANGUAGE_LABELS` have **no runtime consumers** — the UI reads the TS copies; they exist for the lockstep test and docs.
+**Not enforced (known drift):** TS `projectStatusSchema` has `"completed"` which Python lacks (`ProjectStatus.COMPLETED = "archived"` — name/value disagree); `DocumentStatus` parity unguarded.
 
 ## Gotchas
 

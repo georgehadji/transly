@@ -84,9 +84,9 @@ No user login for project-scoped resources. Each project has a deterministic API
 ### Adding a new language
 
 Requires touching multiple files in lockstep — don't just add to one constants file:
-1. `services/shared/constants.py` (`SUPPORTED_LANGUAGES`, `LANGUAGE_NAMES`, `LANGUAGE_LABELS`) and `packages/shared/src/types/project.ts`.
-2. If DeepL supports it, add to `DEEPL_SUPPORTED` and add a mapping in `services/worker/router/clients/deepl.py`.
-3. If RTL, add to `RTL_LANGUAGES` in both the Python and TS constants files.
+1. Add it to `LANGUAGE_LABELS` in `services/shared/constants.py`, and to `RTL_LANGUAGES` there if it is right-to-left.
+2. Run `python -m services.shared.generate_language_ts` to update the TypeScript copy. Never edit `languages.generated.ts` by hand.
+3. If DeepL supports it, add to `DEEPL_SUPPORTED` and add a mapping in `services/worker/router/clients/deepl.py`.
 4. Add a script-detection rule in `services/shared/scripts.py` (shared by the classifier and QA's ConsistencyAgent) unless the language is Latin-script, which the generic branch already accepts. Also add normalization aliases in `SegmentClassifier.normalize_language_code` (`services/worker/router/classifier.py`).
 5. Update/add tests, then run the backend suite.
 
